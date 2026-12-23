@@ -1,0 +1,28 @@
+{
+  "name": "gungnir",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turns a phone into a precise air mouse for drawing on a computer's screen.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run typecheck && npm run format:check",
+    "test": "vitest run --project unit --passWithNoTests",
+    "test:e2e": "vitest run --project e2e --passWithNoTests"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.0",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^5.1.2"
+  }
+}

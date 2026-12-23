@@ -1,1 +1,51 @@
 # gungnir
+
+gungnir turns your phone into a precise air mouse for drawing on your
+computer's screen. A server runs on the computer (Windows, Linux or macOS); the
+phone connects to it from the browser, with nothing to install.
+
+> **Status:** not implemented yet. The repository holds the project setup only;
+> the text below describes what gungnir is meant to do.
+
+- **Wrist and arm for the overall position:** the phone's gyroscope moves the
+  cursor, like the air mouse of an LG TV remote. With it moves the *capture
+  area*, a rectangle of the computer's screen with the same aspect ratio as the
+  phone's screen. The movement is smoothed so hand tremor does not shake it.
+- **Thumb for the precise movements:** the capture area is streamed to the
+  phone. Click and drag on the video to click and draw at that place of the
+  computer's screen.
+- **Works with any program:** gungnir moves the computer's own cursor. It is
+  meant for remote brainstorming with
+  [inksplat](https://github.com/binary-dice-games/inksplat) or other tools.
+
+## Quick Build
+
+```sh
+cmake -S . -B build                  # installs npm dependencies on first run
+cmake --build build --target check   # lint, typecheck, format check
+ctest --test-dir build -C Debug --output-on-failure --parallel
+```
+
+Needs Node.js 22.12+ and CMake 3.21+. See [docs/building.md](docs/building.md).
+
+## Project Layout
+
+| Path | Contents |
+|------|----------|
+| `tests/` | Tests, registered with ctest |
+| `cmake/` | CMake modules |
+| `docs/` | Documentation |
+| `spec/` | Design and plan documents, one folder per project |
+
+## Further Documentation
+
+| File | Contents |
+|------|----------|
+| [docs/building.md](docs/building.md) | Prerequisites, build, check and test |
+| [spec/INDEX.md](spec/INDEX.md) | Index of the project specifications |
+| [CHANGELOG.md](CHANGELOG.md) | User-facing changes |
+| [CLAUDE.md](CLAUDE.md) | Coding style and project rules for agents and contributors |
+
+## License
+
+MIT License © 2026 Binary Dice Games. See [LICENSE](LICENSE).

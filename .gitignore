@@ -1,0 +1,24 @@
+.vs/
+.vscode/settings.json
+out/
+bin/
+obj/
+build**/
+_deps/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+release/
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db
+
+# Secrets and certificates never belong in the repository.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx

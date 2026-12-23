@@ -1,0 +1,11 @@
+node_modules/
+build/
+dist/
+release/
+
+package-lock.json
+spec/
+docs/
+*.md
+.claude/
+.github/
