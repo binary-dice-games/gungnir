@@ -1,0 +1,181 @@
+<!doctype html>
+<!-- MIT License © 2026 Binary Dice Games -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'"
+    />
+    <title>gungnir</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --back: light-dark(#f6f7f9, #151b22);
+        --card: light-dark(#fff, #1f2832);
+        --soft: light-dark(#5a6673, #9fb0c0);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+        background: var(--back);
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 12px;
+        text-align: center;
+      }
+      p {
+        margin: 8px 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #code {
+        display: block;
+        width: min(100%, 100vh - 260px);
+        min-width: 240px;
+        margin: 0 auto;
+        background: #fff;
+        border-radius: 8px;
+      }
+      .soft {
+        color: var(--soft);
+        font-size: 13px;
+      }
+      .center {
+        text-align: center;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 12px;
+        padding: 16px;
+        margin: 12px 0;
+      }
+      #safety {
+        font-size: 40px;
+        letter-spacing: 2px;
+        font-variant-numeric: tabular-nums;
+      }
+      button {
+        font: inherit;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid var(--soft);
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+      }
+      button.main {
+        background: #1f6fc4;
+        border-color: #1f6fc4;
+        color: #fff;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      #settings label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin: 8px 0;
+      }
+      #settings input[type='range'] {
+        width: 150px;
+      }
+      #fingerprint {
+        font: 11px monospace;
+        word-break: break-all;
+      }
+      #error {
+        color: light-dark(#b42318, #ff9d92);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="blocked" class="card" hidden></section>
+
+      <section id="connect" hidden>
+        <h1>Point your phone's camera at this code</h1>
+        <svg id="code" role="img" aria-label="QR code of the phone page"><path fill="#000" /></svg>
+        <p class="center soft" id="network">
+          The phone must be on the same network as this computer.
+        </p>
+        <p class="center soft" id="note" hidden></p>
+        <p class="center" id="addresses" hidden>
+          <label
+            >Network
+            <select id="address"></select
+          ></label>
+        </p>
+        <div class="row">
+          <button id="copy">Copy link</button>
+          <button id="way"></button>
+        </div>
+        <details class="card" id="warning">
+          <summary>The phone warns about the connection. Is that right?</summary>
+          <p>
+            Yes, the first time. The page comes from this computer, which made its own certificate.
+          </p>
+          <p><b>Android:</b> tap <b>Advanced</b>, then <b>Proceed</b>.</p>
+          <p><b>iPhone:</b> tap <b>Show Details</b>, then <b>visit this website</b>.</p>
+          <p class="soft">The certificate's SHA-256 fingerprint:</p>
+          <p id="fingerprint"></p>
+        </details>
+      </section>
+
+      <section id="asking" class="card center" role="alertdialog" aria-labelledby="question" hidden>
+        <h1 id="question"></h1>
+        <p>It will see this screen and use the mouse. Allow it only if it shows the same code:</p>
+        <p id="safety"></p>
+        <div class="row">
+          <button id="deny">Don't allow</button>
+          <button id="allow" class="main">Allow</button>
+        </div>
+      </section>
+
+      <section id="missing" class="card" hidden>
+        <p>macOS must let gungnir do this first. Turn it on, then start gungnir again.</p>
+        <p data-which="accessibility">
+          Move the mouse: <button data-permission="accessibility">Open Accessibility</button>
+        </p>
+        <p data-which="screen">
+          See the screen: <button data-permission="screen">Open Screen Recording</button>
+        </p>
+      </section>
+
+      <section id="phone" class="card center" hidden>
+        <p id="status" role="status"></p>
+        <div class="row">
+          <button id="pause"></button>
+          <button id="stop">Stop and disconnect</button>
+        </div>
+        <p class="soft">Ctrl+Alt+G pauses and resumes at any time.</p>
+      </section>
+
+      <p id="error" role="alert" hidden></p>
+
+      <details id="settings" class="card">
+        <summary>Settings</summary>
+        <label
+          >Display
+          <select id="display"></select
+        ></label>
+        <div id="fields"></div>
+        <button id="defaults">Default settings</button>
+      </details>
+    </main>
+    <script src="control.js"></script>
+  </body>
+</html>

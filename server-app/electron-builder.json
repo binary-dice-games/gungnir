@@ -1,0 +1,60 @@
+{
+  "$schema": "../node_modules/app-builder-lib/scheme.json",
+  "appId": "com.binarydicegames.gungnir",
+  "productName": "gungnir",
+  "copyright": "Copyright \u00a9 2026 Binary Dice Games",
+  "directories": { "output": "release", "buildResources": "resources" },
+  "files": [
+    "dist/**",
+    "package.json",
+    "!**/node_modules/koffi/{doc,src,vendor}/**/*.{md,cc,hh,h,c,S,asm,inc}"
+  ],
+  "asar": true,
+  "asarUnpack": ["**/node_modules/@koromix/**", "**/*.node"],
+  "electronFuses": {
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "binary-dice-games",
+      "repo": "gungnir",
+      "releaseType": "draft"
+    }
+  ],
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
+    "icon": "resources/icon.png",
+    "artifactName": "gungnir-Setup.${ext}"
+  },
+  "nsis": { "oneClick": true, "perMachine": false, "allowElevation": false },
+  "mac": {
+    "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+    "icon": "resources/icon.png",
+    "artifactName": "gungnir-${arch}.${ext}",
+    "category": "public.app-category.utilities",
+    "hardenedRuntime": true,
+    "gatekeeperAssess": false,
+    "entitlements": "resources/entitlements.mac.plist",
+    "entitlementsInherit": "resources/entitlements.mac.plist",
+    "extendInfo": {
+      "NSScreenCaptureUsageDescription": "The phone you allow sees the part of the screen around the cursor.",
+      "NSLocalNetworkUsageDescription": "Your phone connects to this computer over the local network."
+    }
+  },
+  "linux": {
+    "target": ["AppImage", "deb"],
+    "icon": "resources/icon.png",
+    "artifactName": "gungnir.${ext}",
+    "category": "Utility",
+    "maintainer": "Binary Dice Games",
+    "synopsis": "Turns a phone into a precise air mouse."
+  },
+  "deb": { "depends": ["libxtst6", "libx11-6", "libgtk-3-0", "libnss3", "libasound2"] },
+  "npmRebuild": false,
+  "electronVersion": "44.9.3"
+}

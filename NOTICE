@@ -1,0 +1,12 @@
+gungnir
+MIT License © 2026 Binary Dice Games
+
+This project includes code copied from inksplat
+(https://github.com/binary-dice-games/inksplat), MIT License © 2026 Binary Dice
+Games, taken at commit cefed2ab39c3942dc56854bf2c9d5ea8aa36131a:
+
+  packages/collab-session/      from packages/collab-session/ (itself adapted
+                                from https://github.com/binary-dice-games/nymph)
+
+The changes are listed in the file's header. gungnir does not depend on inksplat
+at build or run time.

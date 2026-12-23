@@ -1,0 +1,353 @@
+// MIT License © 2026 Binary Dice Games
+/**
+ * @file The phone page (spec/01_core_features/DESIGN.md section 4): sensors and touches to the
+ * computer, video of the area back.
+ */
+import { AimFilter, Gestures, toScreenAxes } from '@gungnir/motion';
+import type { Size } from '@gungnir/motion';
+import { DEFAULT_SETTINGS, PHONE_SETTINGS, tokenOf } from '@gungnir/protocol';
+import type { Output, Settings, Totals } from '@gungnir/protocol';
+import { Connection } from './connection';
+import type { Status } from './connection';
+import { followTouch } from './touch';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+/** The computer lets go of the buttons when it hears nothing: this often it hears something. */
+const HEARTBEAT_MS = 100;
+
+const FAILURES: Record<Extract<Status, { s: 'failed' }>['reason'], string> = {
+  'unknown-room': 'This code is no longer valid. Scan the code gungnir shows now on the computer.',
+  unreachable:
+    'The computer does not answer. Is gungnir running, and is the phone on the same network?',
+  'no-tracker':
+    'The services that introduce the phone to the computer cannot be reached. Click Connect ' +
+    'without internet on the computer and scan the new code.',
+  'no-path':
+    'This network does not let the phone and the computer talk to each other. Guest networks ' +
+    'often do that: use another one, or the hotspot of the phone. If the browser asked for access ' +
+    'to devices on your network, allow it.',
+  protocol:
+    'The phone page and gungnir on the computer have different versions. Reload this page; if ' +
+    'that does not help, update gungnir.',
+  refused: 'The computer did not allow this phone.',
+  'no-webrtc': 'This browser cannot connect to the computer. Use Chrome or Safari.',
+};
+
+let settings: Settings = DEFAULT_SETTINGS;
+let status: Status = { s: 'connecting' };
+let started = false;
+let paused = false;
+let motionAccess = 'not asked';
+let motionSamples = 0;
+let rtt = 0;
+
+// ── Input ─────────────────────────────────────────────────────────────────────
+
+const aim = new AimFilter();
+let sequence = 0;
+let lastSent = 0;
+
+const totals = (): Totals => ({
+  s: ++sequence,
+  ax: aim.total.x,
+  ay: aim.total.y,
+  tx: gestures.travel.x,
+  ty: gestures.travel.y,
+  ...(gestures.touchAt ? { px: gestures.touchAt.x, py: gestures.touchAt.y } : {}),
+});
+
+const sendMotion = (): void => {
+  lastSent = performance.now();
+  connection?.send({ k: 'motion', ...totals() }, true);
+};
+
+const gestures: Gestures = new Gestures(
+  aim,
+  {
+    motion: sendMotion,
+    button(index, down) {
+      $(index === 0 ? 'left' : 'right').classList.toggle('held', down);
+      $('marker').classList.toggle('held', gestures.held.includes(true));
+      connection?.send({ k: 'button', b: index, d: down, ...totals() });
+    },
+    zoom(level) {
+      showZoom();
+      connection?.send({ k: 'zoom', z: level });
+    },
+  },
+  settings,
+);
+
+const now = (): number => performance.now() / 1000;
+const portrait = matchMedia('(orientation: portrait)');
+/** Whether the board is in use: on screen, the right way up, nothing over it. */
+const inUse = (): boolean =>
+  started &&
+  !document.hidden &&
+  !portrait.matches &&
+  $('settings').hidden &&
+  status.s === 'allowed';
+
+const viewSize = (): Size => {
+  const { width, height } = $('view').getBoundingClientRect();
+  return { width, height };
+};
+const inView = (t: Touch): { x: number; y: number } => {
+  const r = $('view').getBoundingClientRect();
+  return { x: t.clientX - r.left, y: t.clientY - r.top };
+};
+followTouch($('view'), {
+  start: (t) => gestures.thumbDown(inView(t), viewSize()),
+  move: (t) => gestures.thumbMove(inView(t), viewSize()),
+  end: () => gestures.thumbUp(),
+});
+for (const [id, index] of [
+  ['left', 0],
+  ['right', 1],
+] as const) {
+  followTouch($(id), {
+    start: (_t, time) => gestures.button(index, true, time),
+    end: (time) => gestures.button(index, false, time),
+  });
+}
+followTouch($('zoom'), {
+  start: (t, time) => gestures.zoomDown(t.clientY, time),
+  move: (t) => gestures.zoomMove(t.clientY, $('zoom').clientHeight),
+  end: (time) => gestures.zoomUp(time),
+});
+
+// Safari gives gravity with the opposite sign.
+const GRAVITY_SIGN = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? -1 : 1;
+let motionTime: number | null = null;
+
+function onMotion(e: DeviceMotionEvent): void {
+  const { rotationRate: r, accelerationIncludingGravity: g } = e;
+  if (r?.alpha == null || r.beta == null || r.gamma == null) {
+    return;
+  }
+  motionSamples++;
+  const t = e.timeStamp / 1000;
+  const dt = motionTime === null ? 0 : t - motionTime;
+  motionTime = t;
+  if (dt <= 0 || dt > 0.2) {
+    return; // the first sample, or the first after a pause
+  }
+  const angle = screen.orientation?.angle ?? 0;
+  const before = aim.total;
+  aim.sample(
+    {
+      rate: toScreenAxes({ x: r.alpha, y: r.beta, z: r.gamma }, angle),
+      gravity: toScreenAxes(
+        {
+          x: GRAVITY_SIGN * (g?.x ?? 0),
+          y: GRAVITY_SIGN * (g?.y ?? 0),
+          z: GRAVITY_SIGN * (g?.z ?? 0),
+        },
+        angle,
+      ),
+      t,
+      dt,
+      active: inUse() && gestures.aiming(),
+    },
+    settings,
+  );
+  if (aim.total.x !== before.x || aim.total.y !== before.y) {
+    sendMotion();
+  }
+}
+
+setInterval(() => {
+  // A hidden page is silent on purpose: the computer then lets go of the buttons.
+  if (!document.hidden && performance.now() - lastSent >= HEARTBEAT_MS) {
+    sendMotion();
+  }
+}, HEARTBEAT_MS);
+
+/** Lets go of everything when the board goes out of use. */
+function released(): void {
+  if (!inUse()) {
+    gestures.release(now());
+  }
+  show();
+}
+document.addEventListener('visibilitychange', released);
+portrait.addEventListener('change', released);
+
+// ── Connection ────────────────────────────────────────────────────────────────
+
+function sendView(): void {
+  const { width, height } = viewSize();
+  if (!portrait.matches && width > 0 && height > 0) {
+    connection?.send({ k: 'view', w: width, h: height, ratio: devicePixelRatio });
+  }
+}
+new ResizeObserver(sendView).observe($('view'));
+
+function onMessage(m: Output): void {
+  switch (m.k) {
+    case 'allow':
+      gestures.release(now());
+      gestures.zoom = m.zoom;
+      showZoom();
+      connection?.send({ k: 'start', ...totals() });
+      sendView();
+      break;
+    case 'cfg':
+      settings = m.cfg;
+      gestures.settings = settings;
+      gestures.zoom = Math.min(gestures.zoom, settings.maxZoom);
+      showSettings();
+      break;
+    case 'paused':
+      paused = m.on;
+      show();
+      break;
+    case 'state': {
+      const { width, height } = viewSize();
+      $('marker').style.transform = `translate(${m.x * width}px, ${m.y * height}px)`;
+      break;
+    }
+    case 'ping':
+      rtt = m.rtt;
+      connection?.send({ k: 'pong', t: m.t }, true);
+      break;
+  }
+}
+
+const token = tokenOf(location.hash);
+const trackers =
+  document.querySelector<HTMLMetaElement>('meta[name=gungnir-trackers]')?.content ?? '';
+const connection = token
+  ? new Connection(token, trackers.split(' ').filter(Boolean), {
+      status(next) {
+        status = next;
+        released();
+      },
+      message: onMessage,
+      video(stream) {
+        const video = $<HTMLVideoElement>('video');
+        video.srcObject = stream;
+        void video.play().catch(() => {});
+      },
+    })
+  : null;
+
+// ── What is on screen ─────────────────────────────────────────────────────────
+
+function showZoom(): void {
+  $('zoom-text').textContent = `${gestures.zoom.toFixed(1)}x`;
+  $('level').style.height = `${(100 * Math.log(gestures.zoom)) / Math.log(settings.maxZoom)}%`;
+}
+
+function showSettings(): void {
+  $('board').classList.toggle('mirror', settings.mirror);
+  for (const key of PHONE_SETTINGS) {
+    const input = $<HTMLInputElement>(`set-${key}`);
+    const value = settings[key];
+    if (typeof value === 'boolean') {
+      input.checked = value;
+    } else {
+      input.value = value;
+    }
+  }
+  showZoom();
+  show();
+}
+
+function show(): void {
+  const allowed = status.s === 'allowed';
+  $('start').hidden = started;
+  $('wait').hidden = !started || allowed || status.s === 'lost';
+  $('turn').hidden = !(started && allowed && portrait.matches);
+  $('marker').hidden = !allowed || !settings.marker;
+  $('safety').textContent = status.s === 'asking' ? status.code : '';
+  $('again').hidden = !(status.s === 'failed' && ['refused', 'protocol'].includes(status.reason));
+  $('message').textContent =
+    status.s === 'asking'
+      ? 'Click Allow on the computer if it shows the same code.'
+      : status.s === 'failed'
+        ? FAILURES[status.reason]
+        : 'Connecting to the computer.';
+  const note =
+    status.s === 'lost'
+      ? 'Connection lost. Trying again.'
+      : paused
+        ? 'Paused on the computer.'
+        : motionAccess === 'denied'
+          ? 'No access to motion: only touch works. Allow it in the browser settings of this page.'
+          : '';
+  $('note').hidden = note === '';
+  $('note').textContent = note;
+}
+
+for (const key of PHONE_SETTINGS) {
+  const input = $<HTMLInputElement>(`set-${key}`);
+  input.addEventListener('change', () => {
+    const value = input.type === 'checkbox' ? input.checked : input.value;
+    connection?.send({ k: 'set', change: { [key]: value } });
+  });
+}
+$('open').addEventListener('click', () => {
+  $('settings').hidden = false;
+  released();
+});
+$('close').addEventListener('click', () => {
+  $('settings').hidden = true;
+  released();
+});
+$('again').addEventListener('click', () => (status.s === 'failed' ? void connect() : undefined));
+
+setInterval(() => {
+  $('about').textContent =
+    `Round trip ${rtt} ms. Motion: ${motionSamples} samples per second` +
+    `${motionSamples === 0 ? ` (access: ${motionAccess})` : ''}.`;
+  motionSamples = 0;
+}, 1000);
+
+// ── Start ─────────────────────────────────────────────────────────────────────
+
+async function connect(): Promise<void> {
+  if (!connection) {
+    status = { s: 'failed', reason: 'unknown-room' };
+    show();
+    return;
+  }
+  await connection.start();
+}
+
+/** iPhones and newer Chrome ask the person, and only after a tap. Touch works without it too. */
+async function askForMotion(): Promise<string> {
+  const events = globalThis.DeviceMotionEvent as
+    (typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> }) | undefined;
+  if (typeof events?.requestPermission !== 'function') {
+    return events ? 'granted' : 'denied';
+  }
+  return events.requestPermission().catch(() => 'denied');
+}
+
+$('go').addEventListener('click', () => {
+  void (async () => {
+    motionAccess = await askForMotion();
+    // Only now: a listener added before the permission may never get data.
+    addEventListener('devicemotion', onMotion);
+    started = true;
+    show();
+    const stayAwake = (): void =>
+      void navigator.wakeLock?.request('screen').catch(() => {
+        // refused, for example to save the battery
+      });
+    stayAwake();
+    document.addEventListener('visibilitychange', () => !document.hidden && stayAwake());
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await (screen.orientation as ScreenOrientation & { lock(to: string): Promise<void> }).lock(
+        'landscape',
+      );
+    } catch {
+      // Not offered here (iPhone): the page works in the browser's window.
+    }
+  })();
+});
+showSettings();
+void connect();

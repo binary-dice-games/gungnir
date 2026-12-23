@@ -1,0 +1,14 @@
+{
+  "name": "@gungnir/collab-session",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Serverless WebRTC rooms (data channels plus video). Copied from inksplat.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./collab-session.d.ts",
+      "default": "./collab-session.js"
+    }
+  }
+}

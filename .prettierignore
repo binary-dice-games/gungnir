@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+release/
+
+package-lock.json
+spec/
+docs/
+*.md
+.claude/
+.github/
+spikes/
+packages/collab-session/collab-session.js

@@ -1,0 +1,7 @@
+{
+  "name": "@gungnir/phone",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module"
+}
