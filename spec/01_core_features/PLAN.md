@@ -25,7 +25,14 @@ A plain copy of the connection code is enough. No **Allow** question: the README
 on a trusted network only.
 **Tests:** none automated beyond starting it under Xvfb once with a Chrome page as the phone. By
 hand: the checklist, on one iPhone and one Android phone if possible.
-**Result:** open. Record here the measurements, the chosen *(tune)* values, and the answers to
+**Result:** built for Windows and Linux X11 (no macOS); waiting for the checklist by hand on Windows
+with an Android phone. Checked in a Linux container with desktop Chrome as the phone: connection
+over a direct path, video, both buttons, drag, zoom, clutch, aiming with simulated sensors, release
+on a lost phone. `koffi` works in Electron on Linux. The Windows driver was run in Node under Wine
+only: positions exact; buttons not verified there. It uses `mouse_event` because `SendInput` hung in
+that Wine. Electron on Linux also ignores the request to leave the pointer out of the video. Chrome
+has `DeviceMotionEvent.requestPermission` too, so the question is not only for iPhones. Still to
+record here the measurements, the chosen *(tune)* values, and the answers to
 DESIGN section 11, and update DESIGN with them. **Stop and review with the user:** steps 2 to 11
 assume that aiming and zoom feel right.
 

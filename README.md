@@ -4,8 +4,9 @@ gungnir turns your phone into a precise air mouse for drawing on your
 computer's screen. A server runs on the computer (Windows, Linux or macOS); the
 phone connects to it from the browser, with nothing to install.
 
-> **Status:** not implemented yet. The repository holds the project setup only;
-> the text below describes what gungnir is meant to do.
+> **Status:** not implemented yet. There is a prototype to try the feel of it
+> ([spikes/feel](spikes/feel/README.md)); the text below describes what gungnir is
+> meant to do.
 
 - **Wrist and arm for the overall position:** the phone's gyroscope moves the
   cursor, like the air mouse of an LG TV remote. With it moves the *area*, a
@@ -40,6 +41,7 @@ Needs Node.js 22.12+ and CMake 3.21+. See [docs/building.md](docs/building.md).
 | `tests/` | Tests, registered with ctest |
 | `cmake/` | CMake modules |
 | `docs/` | Documentation |
+| `spikes/` | Throwaway experiments, outside the checks |
 | `spec/` | Design and plan documents, one folder per project |
 
 ## Further Documentation

@@ -1,0 +1,109 @@
+<!doctype html>
+<!-- MIT License © 2026 Binary Dice Games -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Practice sheet</title>
+    <style>
+      body { margin: 0; overflow: hidden; font: 15px system-ui, sans-serif; background: #fff; }
+      canvas { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+      #bar { position: absolute; left: 16px; top: 12px; z-index: 1; }
+      #bar > * { margin-right: 8px; padding: 6px 10px; }
+      #last { font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      Drawing with
+      <select id="with">
+        <option>phone, touchpad</option>
+        <option>phone, direct</option>
+        <option>mouse</option>
+      </select>
+      <button id="clear">Clear</button>
+      <button id="close">Close</button>
+      <span id="last">Trace the grey shapes, one stroke each. The rest is for writing.</span>
+    </div>
+    <canvas id="c"></canvas>
+    <script>
+      const c = document.getElementById('c');
+      const $ = (id) => document.getElementById(id);
+      const ctx = c.getContext('2d');
+      const ratio = devicePixelRatio;
+      const W = innerWidth;
+      const H = innerHeight;
+      c.width = W * ratio;
+      c.height = H * ratio;
+      c.style.width = W + 'px';
+      c.style.height = H + 'px';
+      ctx.scale(ratio, ratio);
+      ctx.lineJoin = ctx.lineCap = 'round';
+
+      // Each shape as a dense list of points, in the upper half; sizes from small to large.
+      const line = (a, b) =>
+        Array.from({ length: 101 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / 100, a[1] + ((b[1] - a[1]) * i) / 100]);
+      const circle = (x, y, r) =>
+        Array.from({ length: 201 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 100), y + r * Math.sin((i * Math.PI) / 100)]);
+      const y = H * 0.25;
+      const shapes = {
+        'long line': line([W * 0.05, H * 0.1], [W * 0.95, H * 0.12]),
+        'small circle': circle(W * 0.1, y, 20),
+        'circle': circle(W * 0.25, y, 60),
+        'zigzag': [0, 1, 2, 3, 4, 5].flatMap((i) =>
+          line([W * 0.4 + i * 40, y + (i % 2 ? -40 : 40)], [W * 0.4 + (i + 1) * 40, y + (i % 2 ? 40 : -40)])),
+        'wave': Array.from({ length: 301 }, (_, i) => [W * 0.65 + (i * W * 0.28) / 300, y + 40 * Math.sin(i / 20)]),
+      };
+      function clear() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.strokeStyle = '#c4c9d0';
+        ctx.lineWidth = 2;
+        for (const p of Object.values(shapes)) {
+          ctx.beginPath();
+          p.forEach(([a, b]) => ctx.lineTo(a, b));
+          ctx.stroke();
+        }
+      }
+      clear();
+
+      const nearest = (list, [a, b]) => Math.min(...list.map(([x, y]) => Math.hypot(x - a, y - b)));
+      let stroke = null;
+      let from = 0;
+      c.onpointerdown = (e) => {
+        c.setPointerCapture(e.pointerId);
+        stroke = [[e.clientX, e.clientY]];
+        from = performance.now();
+      };
+      c.onpointermove = (e) => {
+        if (!stroke) return;
+        ctx.strokeStyle = '#1b5fc1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(...stroke.at(-1));
+        for (const p of e.getCoalescedEvents()) {
+          stroke.push([p.clientX, p.clientY]);
+          ctx.lineTo(p.clientX, p.clientY);
+        }
+        ctx.stroke();
+      };
+      c.onpointerup = () => {
+        const s = stroke;
+        stroke = null;
+        if (!s || s.length < 5) return;
+        // The shape the stroke is nearest to, if it covers most of it.
+        const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+        const [name, points] = Object.entries(shapes)
+          .map(([n, p]) => [n, p, mean(s.map((q) => nearest(p, q)))])
+          .sort((a, b) => a[2] - b[2])[0];
+        const covered = mean(points.map((p) => (nearest(s, p) < 25 ? 1 : 0)));
+        const error = mean(s.map((q) => nearest(points, q)));
+        if (covered < 0.7 || error > 25) return;
+        const result = { with: $('with').value, shape: name, errorPx: +error.toFixed(2), seconds: +((performance.now() - from) / 1000).toFixed(1) };
+        $('last').textContent = `${name}: ${result.errorPx} px off on average, ${result.seconds} s`;
+        localStorage.setItem('sheet', JSON.stringify([...JSON.parse(localStorage.getItem('sheet') ?? '[]'), result]));
+      };
+      $('clear').onclick = clear;
+      $('close').onclick = () => window.close();
+      addEventListener('keydown', (e) => e.key === 'Escape' && window.close());
+    </script>
+  </body>
+</html>

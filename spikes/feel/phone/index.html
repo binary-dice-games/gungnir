@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- MIT License © 2026 Binary Dice Games -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>gungnir prototype</title>
+    <style>
+      * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #101418; color: #e8edf2; font: 16px system-ui, sans-serif; }
+      #board { position: fixed; inset: 0; display: flex; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+      #board.mirror { flex-direction: row-reverse; }
+      #strip { width: 18%; min-width: 132px; display: flex; gap: 4px; padding: 4px; }
+      .mirror #strip { flex-direction: row-reverse; }
+      #zoom, .button { touch-action: none; border-radius: 10px; background: #1d2630; display: flex; align-items: center; justify-content: center; }
+      #zoom { flex: 1; position: relative; min-width: 44px; overflow: hidden; }
+      #level { position: absolute; inset: auto 0 0; background: #2f5d8a; }
+      #zoom span { position: relative; font-size: 14px; }
+      #buttons { flex: 2; display: flex; flex-direction: column; gap: 4px; }
+      .button { flex: 1; color: #9fb0c0; }
+      #left { flex: 1.6; }
+      .button.held { background: #c96f1a; color: #fff; }
+      #view { flex: 1; position: relative; touch-action: none; overflow: hidden; background: #000; }
+      video { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
+      #marker { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px; border: 2px solid #fff; border-radius: 50%; outline: 1px solid #000; pointer-events: none; }
+      #marker.held { border-color: #ff8c1a; }
+      #info { position: absolute; right: 6px; top: 4px; font-size: 11px; opacity: 0.7; pointer-events: none; text-shadow: 0 0 3px #000; white-space: pre; text-align: right; }
+      .cover { position: fixed; inset: 0; background: #101418; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+      .cover button { font-size: 24px; padding: 18px 48px; border: 0; border-radius: 14px; background: #2f7dd1; color: #fff; }
+      #turn { display: none; }
+      @media (orientation: portrait) { body.started #turn { display: flex; } }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="board">
+      <div id="strip">
+        <div id="zoom"><div id="level"></div><span id="zoom-text">1x</span></div>
+        <div id="buttons">
+          <div class="button" id="right">Right</div>
+          <div class="button" id="left">Left</div>
+        </div>
+      </div>
+      <div id="view">
+        <video id="video" autoplay muted playsinline></video>
+        <div id="marker"></div>
+        <div id="info"></div>
+      </div>
+    </div>
+    <div class="cover" id="turn">Turn the phone sideways</div>
+    <div class="cover" id="start">
+      <button id="go">Start</button>
+      <div id="problem"></div>
+    </div>
+    <script type="module" src="phone.js"></script>
+  </body>
+</html>

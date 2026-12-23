@@ -298,7 +298,7 @@ Step 1 of the plan (`spec/01_core_features/PLAN.md`), to answer what reading can
 
 ## 11. Open questions
 
-1. The video contains the system's cursor, one video delay late, and Chrome ignores the request
+1. The video contains the system's cursor, one video delay late, and Chrome (and Electron on Linux) ignores the request
    to leave it out (inksplat `spec/06_static_presenter/DESIGN.md`). The phone can draw its own
    immediate marker, but then two are visible. Does a capture path without the cursor exist?
 2. Should the crop have a margin, so the phone can move the view before new video arrives? It
