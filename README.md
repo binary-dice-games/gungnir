@@ -15,6 +15,8 @@ phone connects to it from the browser, with nothing to install.
   still and moves the cursor inside it.
 - **Left thumb for the buttons and the zoom:** left and right click, and a slider
   that trades a larger area for more precision.
+- **Works offline too:** with internet, the phone opens a public page; without it,
+  the server provides the page over the local network.
 - **Works with any program:** gungnir moves the computer's own cursor. It is
   meant for remote brainstorming with
   [inksplat](https://github.com/binary-dice-games/inksplat) or other tools.

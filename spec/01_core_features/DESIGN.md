@@ -1,7 +1,6 @@
 # 01_core_features - a phone as a precise air mouse
 
-Decisions marked *(proposed)* are not confirmed by the user yet. Numbers marked *(tune)* are
-starting values for the prototype (section 10).
+Numbers marked *(tune)* are starting values for the prototype (section 10).
 
 ## 1. Purpose and scope
 
@@ -38,29 +37,34 @@ pen pressure, sound, use away from the computer's local network.
 
 ## 4. Phone interaction
 
-### 4.1 Layout: landscape, two thumbs *(proposed)*
+### 4.1 Layout: landscape, two thumbs
 
 ```
-┌───────────┬──────────────────────────────────────────┐
-│   RIGHT   │                                          │
-│   click   │                                          │
-├───────────┤                 VIEW                     │
-│   zoom    │        (the streamed area)               │
-│   ↑ in    │                                          │
-│   ↓ out   │   right thumb: move the cursor           │
-├───────────┤                                          │
-│   LEFT    │                                          │
-│   click   │                                          │
-└───────────┴──────────────────────────────────────────┘
+┌──────┬─────────┬─────────────────────────────────────┐
+│      │         │                                     │
+│  ↑   │  RIGHT  │                                     │
+│  in  │  click  │               VIEW                  │
+│      │         │        (the streamed area)          │
+│ zoom ├─────────┤                                     │
+│      │         │   right thumb: move the cursor      │
+│  out │  LEFT   │                                     │
+│  ↓   │  click  │                                     │
+│      │         │                                     │
+└──────┴─────────┴─────────────────────────────────────┘
 ```
 
+- The strip has two columns: the zoom slider at the outer edge, over the full height, and beside
+  it the two buttons, one above the other, the left button below.
 - The strip is beside the view, not over it: controls and left thumb hide nothing of the area.
 - The area has the aspect ratio of the **view**, not of the whole phone screen. On a 19.5:9
   phone a strip of 18% of the width leaves a 16:9 view, so zoom 1 shows a whole 16:9 monitor.
-- The left button is the largest target, in the corner where the thumb rests.
+- The buttons column is about twice as wide as the zoom column, which is at least 44 CSS pixels
+  wide *(tune)*. Both stay clear of the notch (safe area insets).
+- The zoom column is where phones detect the "back" swipe: the page prevents the browser's own
+  touch gestures and keeps no history entry to go back to.
 - A touch belongs to the control where it began until it ends: sliding off the left button does
   not release it.
-- A setting mirrors the layout for left-handed people. Both landscape rotations work; motion is
+- A setting mirrors the layout for left-handed people (zoom at the right edge). Both landscape rotations work; motion is
   converted to screen axes with the current screen angle.
 - Held in portrait, the page asks to turn the phone and sends no input. Where the browser allows
   it, the page goes full screen and locks landscape; iPhones do not allow the lock.
@@ -76,7 +80,7 @@ pen pressure, sound, use away from the computer's local network.
 
 - **The thumb is the clutch.** Resting it on the view freezes the area. To re-centre the wrist:
   touch, turn back, lift. No extra button is needed.
-- **The thumb works as on a touchpad** *(proposed)*: the cursor moves by the thumb's travel
+- **The thumb works as on a touchpad**: the cursor moves by the thumb's travel
   instead of jumping under it. The thumb need not cover the target, and lifting and touching
   again continues from the same place. The gain is 1 in the view: the cursor moves as far on the
   view as the thumb does, so zoom alone sets the precision. **Direct touch** (the cursor goes to
@@ -87,12 +91,12 @@ pen pressure, sound, use away from the computer's local network.
 - Pressing a button jolts the phone. A press while aiming undoes the rotation of the last 80 ms
   *(tune)* before it freezes the area.
 
-### 4.3 Zoom *(proposed)*
+### 4.3 Zoom
 
-The zoom zone is a relative slider: the thumb goes down anywhere in it, up zooms in, down zooms
+The zoom column is a relative slider: the thumb goes down anywhere in it, up zooms in, down zooms
 out.
 
-- The scale is logarithmic: equal travel gives equal zoom ratio. The zone's full height covers
+- The scale is logarithmic: equal travel gives equal zoom ratio. The column's full height covers
   the whole range, 1 to 8 *(tune)*.
 - Zoom keeps the cursor at the same place of the view, except where the area meets the
   display's edge.
@@ -119,8 +123,8 @@ thumb is one centimetre on the monitor. More zoom is finer than a hand at the mo
 └───────────────────────────────┘            └──────────────────────────────────┘
 ```
 
-1. The server starts and shows a QR code of the page's link, with a random token in the
-   fragment. The phone scans it and joins through the trackers, as in inksplat.
+1. The server starts and shows a QR code of the page's link, online or offline (section 6),
+   with a random token in the fragment. The phone scans it and joins.
 2. The person taps **Start** on the phone; iPhones give motion access only on a tap.
 3. The server shows the phone's name and a safety code; input is accepted after the person
    confirms on the computer.
@@ -138,25 +142,53 @@ Planned modules:
 | `PointerModel` | Travel to cursor and area. The cursor is always inside the area, the area inside the display. Pure |
 | `InputDriver` | Moves the cursor and presses buttons; one implementation per system and a fake for tests |
 | `AreaStream` | Capture, crop and encode |
+| `LocalServer` | Offline connections: serves the phone page and carries the connection messages over HTTPS (section 6.2) |
 | `Outline` | Click-through window that shows the area's border on the display, left out of the capture where the system can (Windows, macOS) |
 
 ## 6. Connection
 
-**The page is on GitHub Pages; phone and computer talk over WebRTC**, with inksplat's
-`collab-session`. Browsers give motion data only to secure pages, which excludes a plain
-`http://` address of the computer.
+Phone and computer talk over WebRTC with inksplat's `collab-session`. There are two ways to
+start, which differ only in where the page comes from and how the two sides find each other; the
+page, the session, the messages and the latency are the same.
 
-- **Latency:** where the page came from does not affect it. Once connected, input and video go
-  directly between the devices over the local network, as with a local server. The input channel
-  is unordered and never retransmits, so a lost packet does not delay the next ones as it would
-  on a WebSocket. Trackers only add time to connecting.
+| | Online (default) | Offline |
+|---|---|---|
+| Page | GitHub Pages | `LocalServer` |
+| Finding each other | Public WebTorrent trackers, sealed offers | `LocalServer`, same sealed offers |
+| Needs | Internet on both devices | Only a network that joins them (a router without internet, a hotspot) |
+| Certificate | Valid | Self-signed: the phone warns the first time |
+
+The app shows the online QR code, and the offline one when it reaches no tracker or when the
+person picks **Connect without internet**.
+
+### 6.1 Both ways
+
+- Browsers give motion data only to secure pages, so a plain `http://` address is not possible.
+- **Latency:** once connected, input and video go directly between the devices over the local
+  network. The input channel is unordered and never retransmits, so a lost packet does not delay
+  the next ones as it would on a WebSocket; that is why offline connections use WebRTC too.
 - **Direct path only:** no TURN. The phone shows whether the path is direct and its round trip
   time. If the devices cannot reach each other (guest Wi-Fi often isolates them), it says so.
-- **Fallback, built only if needed:** an HTTPS server in the app that serves the same page and
-  takes the place of the trackers. The certificate is self-signed, so the phone shows a warning
-  once. It is added if the prototype (section 10) shows more than 10 ms *(tune)* of median round
-  trip above a ping of the same devices that this server would avoid, or if working without
-  internet becomes a requirement.
+- The app offers its real local addresses as candidates, not mDNS names, which some networks do
+  not resolve.
+
+### 6.2 Offline
+
+- `LocalServer` is a rendezvous of `collab-session`, like the trackers. It uses plain HTTPS
+  requests, not a WebSocket: iPhones have refused WebSockets to a self-signed certificate even
+  after the person accepted the page (check in the prototype).
+- It serves the phone page's files, which ship in the app, and the rendezvous, nothing else. It
+  runs only while the offline QR code is shown or an offline phone is connected.
+- The certificate and its key are made on first use, are different on every computer, are readable
+  only by the user, and are kept so the phone need not warn again. A new local address of the
+  computer can make it warn again.
+- The app shows a short explanation of the warning next to the QR code, with the certificate's
+  fingerprint.
+- Known limit: someone who controls the local network can replace a page whose certificate the
+  person accepts unseen. The online way does not have this risk, which is one reason it is the
+  default.
+
+### 6.3 Messages
 
 Messages, all validated by the server:
 
@@ -173,10 +205,15 @@ totals first, so a line starts and ends where the thumb was.
 
 ## 7. Design decisions
 
-- **Landscape only** *(proposed)*. The second thumb gives hover, click and zoom without modes
+- **Landscape only**. The second thumb gives hover, click and zoom without modes
   or gestures; portrait has room for one thumb, or a view too small to draw in, and would need a
   second set of controls. Monitors are landscape too. The area's shape comes from the `view`
   message and is never assumed to be landscape, so portrait can be added later.
+- **Two ways to connect.** Offline use must work, which GitHub Pages and trackers cannot give.
+  Rejected: offline only (every new phone meets a certificate warning), a real certificate for a
+  local address (its private key would ship in the app, or renewing it needs internet).
+- **Zoom at the outer edge, buttons beside it.** The user finds it more natural than one column
+  with zoom between the buttons; the slider also gets the full height, so it is finer.
 - **Zoom by slider.** Rejected: pinch (needs both thumbs on the view, so no aiming or drawing
   position), plus and minus buttons (slow, coarse), tilting or moving the phone closer (fights
   with aiming), automatic zoom by aim speed (the view changes size when not asked to).
@@ -204,17 +241,20 @@ totals first, so a line starts and ends where the thumb was.
 - `collab-session` is copied from inksplat into `packages/`, with provenance and a `NOTICE`
   entry. gungnir uses its own protocol id and invite fragment.
 - inksplat is only one of the programs drawn in; gungnir has no special knowledge of it.
-- Published by GitHub Pages: the phone page. An app and a page of different protocol versions
+- The phone page is published on GitHub Pages and shipped in the app, from the same build. An app and a page of different protocol versions
   must refuse each other with a message that says which to update.
 
 ## 10. Prototype first
 
 Built before the plan is fixed, to answer what reading cannot:
 
-1. Round trip time and the chosen path, on Android and iPhone, against a ping.
+1. Round trip time and the chosen path, on Android and iPhone, against a ping, online and
+   offline.
 2. Time from screen change to phone, at 30 and 60 frames per second.
 3. Whether aim, clutch, press rewind and zoom feel right, and the *(tune)* values.
 4. Touchpad style against direct touch, by tracing the same shapes with each and with a mouse.
+5. On iPhone and Android with the self-signed certificate accepted: motion access, the
+   rendezvous requests, and WebRTC with no internet at all.
 
 ## 11. Open questions
 
