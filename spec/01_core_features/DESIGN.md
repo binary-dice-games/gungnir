@@ -21,7 +21,8 @@ pen pressure, sound, use away from the computer's local network.
    change to phone under 100 ms *(tune)*.
 3. **Usable without looking at the phone's controls.** Each thumb has one side and few targets.
 4. **Works with any program.** The server moves the system's own cursor.
-5. **Safe.** Only a paired phone controls the computer, and a lost connection never leaves a
+5. **Nothing to type.** Connecting is: point the phone's camera at the QR code, tap, click.
+6. **Safe.** Only a paired phone controls the computer, and a lost connection never leaves a
    button pressed.
 
 ## 3. Vocabulary
@@ -64,8 +65,8 @@ pen pressure, sound, use away from the computer's local network.
   touch gestures and keeps no history entry to go back to.
 - A touch belongs to the control where it began until it ends: sliding off the left button does
   not release it.
-- A setting mirrors the layout for left-handed people (zoom at the right edge). Both landscape rotations work; motion is
-  converted to screen axes with the current screen angle.
+- A setting mirrors the layout for left-handed people (zoom at the right edge). Both
+  landscape rotations work; motion is converted to screen axes with the current screen angle.
 - Held in portrait, the page asks to turn the phone and sends no input. Where the browser allows
   it, the page goes full screen and locks landscape; iPhones do not allow the lock.
 
@@ -112,7 +113,7 @@ thumb is one centimetre on the monitor. More zoom is finer than a hand at the mo
 ## 5. Architecture
 
 ```
- Phone browser (page on GitHub Pages)          Computer (Electron app)
+ Phone browser (page: section 6)               Computer (Electron app)
 ┌───────────────────────────────┐            ┌──────────────────────────────────┐
 │ sensors -> AimFilter ─┐       │   fast     │ session window                   │
 │ touches -> Gestures ──┴─ Input├───────────►│   Input ──► main: Pointer model  │
@@ -123,11 +124,10 @@ thumb is one centimetre on the monitor. More zoom is finer than a hand at the mo
 └───────────────────────────────┘            └──────────────────────────────────┘
 ```
 
-1. The server starts and shows a QR code of the page's link, online or offline (section 6),
-   with a random token in the fragment. The phone scans it and joins.
-2. The person taps **Start** on the phone; iPhones give motion access only on a tap.
-3. The server shows the phone's name and a safety code; input is accepted after the person
-   confirms on the computer.
+1. The server starts and shows the QR code; the phone scans it, joins and is allowed
+   (section 6.1).
+2. The phone page's **Start** tap turns on motion access, full screen and the wake lock.
+3. The server sends video and accepts input once the phone is allowed.
 4. The phone filters motion and touches where the sample times are known. The server owns the
    true state: cursor, area, zoom and buttons.
 5. The server captures the display once, crops each frame to the area and encodes the crop at a
@@ -142,7 +142,7 @@ Planned modules:
 | `PointerModel` | Travel to cursor and area. The cursor is always inside the area, the area inside the display. Pure |
 | `InputDriver` | Moves the cursor and presses buttons; one implementation per system and a fake for tests |
 | `AreaStream` | Capture, crop and encode |
-| `LocalServer` | Offline connections: serves the phone page and carries the connection messages over HTTPS (section 6.2) |
+| `LocalServer` | Offline connections: serves the phone page and carries the connection messages over HTTPS (section 6.3) |
 | `Outline` | Click-through window that shows the area's border on the display, left out of the capture where the system can (Windows, macOS) |
 
 ## 6. Connection
@@ -158,27 +158,59 @@ page, the session, the messages and the latency are the same.
 | Needs | Internet on both devices | Only a network that joins them (a router without internet, a hotspot) |
 | Certificate | Valid | Self-signed: the phone warns the first time |
 
-The app shows the online QR code, and the offline one when it reaches no tracker or when the
-person picks **Connect without internet**.
+### 6.1 Connecting with the QR code
 
-### 6.1 Both ways
+1. The app opens with the QR code as large as its window allows, black on white in any theme,
+   and one line of text: "Point your phone's camera at this code". Below it, the state of the
+   connection, **Connect without internet** and **Copy link**.
+2. The phone's own camera app recognises the code and opens the page in the browser. Nothing is
+   installed or typed. Offline, the person first accepts the certificate warning; the app shows
+   how, for iPhone and Android.
+3. The page connects by itself and shows one button, **Start**. The browser gives motion access
+   and full screen only after a tap.
+4. The computer asks "Allow this iPhone to control the mouse?" with a six-digit safety code that
+   the phone shows too. The person compares them and clicks **Allow**. Both sides compute the
+   code from the connection, as in inksplat Support.
+5. The window hides to the tray, whose menu has **Connect a phone** (the QR code again),
+   **Stop** and **Quit**.
+
+Rules:
+
+- The code holds only the page's address and a random token in the fragment, which browsers do
+  not send to the web server. Trackers are built into the page, to keep the code easy to scan.
+- The app shows the offline code by itself when it reaches no tracker. The offline address is the
+  one of the network in use; with several (VPN, virtual machines) the app lists them to choose.
+- The token admits one phone. While it is connected nobody else can join. The same phone page
+  reconnects with it, without a new scan or **Allow**, after a network drop or a phone lock:
+  it keeps a random key in session storage that the app remembers until it quits.
+- **Stop**, or a new QR code, makes a new token and forgets the phone.
+- The device name in the question ("iPhone", "Android phone") comes from the browser; it is a
+  hint, not proof.
+- The QR window is left out of screen captures where the system can (Windows, macOS): gungnir is
+  used while sharing a screen, and others in the call could scan it. **Allow** is the protection
+  that works everywhere.
+
+### 6.2 Both ways
 
 - Browsers give motion data only to secure pages, so a plain `http://` address is not possible.
 - **Latency:** once connected, input and video go directly between the devices over the local
   network. The input channel is unordered and never retransmits, so a lost packet does not delay
   the next ones as it would on a WebSocket; that is why offline connections use WebRTC too.
-- **Direct path only:** no TURN. The phone shows whether the path is direct and its round trip
+- **Direct path only:** no STUN and no TURN servers, so only devices on the same network
+  connect. The phone shows whether the path is direct and its round trip
   time. If the devices cannot reach each other (guest Wi-Fi often isolates them), it says so.
 - The app offers its real local addresses as candidates, not mDNS names, which some networks do
   not resolve.
 
-### 6.2 Offline
+### 6.3 Offline
 
 - `LocalServer` is a rendezvous of `collab-session`, like the trackers. It uses plain HTTPS
   requests, not a WebSocket: iPhones have refused WebSockets to a self-signed certificate even
   after the person accepted the page (check in the prototype).
 - It serves the phone page's files, which ship in the app, and the rendezvous, nothing else. It
   runs only while the offline QR code is shown or an offline phone is connected.
+- It listens on the same port every time when that port is free, because a phone accepts a
+  certificate for one address and port.
 - The certificate and its key are made on first use, are different on every computer, are readable
   only by the user, and are kept so the phone need not warn again. A new local address of the
   computer can make it warn again.
@@ -188,7 +220,7 @@ person picks **Connect without internet**.
   person accepts unseen. The online way does not have this risk, which is one reason it is the
   default.
 
-### 6.3 Messages
+### 6.4 Messages
 
 Messages, all validated by the server:
 
@@ -205,10 +237,17 @@ totals first, so a line starts and ends where the thumb was.
 
 ## 7. Design decisions
 
-- **Landscape only**. The second thumb gives hover, click and zoom without modes
+- **Landscape only.** The second thumb gives hover, click and zoom without modes
   or gestures; portrait has room for one thumb, or a view too small to draw in, and would need a
   second set of controls. Monitors are landscape too. The area's shape comes from the `view`
   message and is never assumed to be landscape, so portrait can be added later.
+- **The QR code comes first; the only question is on the computer.** Rejected: a PIN typed on the
+  phone (typing), no question at all (anyone who sees the code, also in a shared screen, could
+  take the mouse).
+- **`InputDriver` calls the system's own functions through `koffi`** (MIT, prebuilt for the three
+  systems): `SendInput` on Windows, `CGEvent` on macOS, XTest on Linux X11. Rejected: robotjs and
+  the nut.js forks, whole automation libraries for the three calls needed. The prototype
+  confirms it inside Electron.
 - **Two ways to connect.** Offline use must work, which GitHub Pages and trackers cannot give.
   Rejected: offline only (every new phone meets a certificate warning), a real certificate for a
   local address (its private key would ship in the app, or renewing it needs internet).
@@ -241,15 +280,16 @@ totals first, so a line starts and ends where the thumb was.
 - `collab-session` is copied from inksplat into `packages/`, with provenance and a `NOTICE`
   entry. gungnir uses its own protocol id and invite fragment.
 - inksplat is only one of the programs drawn in; gungnir has no special knowledge of it.
-- The phone page is published on GitHub Pages and shipped in the app, from the same build. An app and a page of different protocol versions
-  must refuse each other with a message that says which to update.
+- The phone page is published on GitHub Pages and shipped in the app, from the same build. An app
+  and a page of different protocol versions must refuse each other with a message that says which
+  to update.
 
 ## 10. Prototype first
 
-Built before the plan is fixed, to answer what reading cannot:
+Step 1 of the plan (`spec/01_core_features/PLAN.md`), to answer what reading cannot:
 
-1. Round trip time and the chosen path, on Android and iPhone, against a ping, online and
-   offline.
+1. Round trip time and the chosen path, on Android and iPhone, against a ping. The prototype
+   connects offline only; the online way is measured when the page is published.
 2. Time from screen change to phone, at 30 and 60 frames per second.
 3. Whether aim, clutch, press rewind and zoom feel right, and the *(tune)* values.
 4. Touchpad style against direct touch, by tracing the same shapes with each and with a mouse.
@@ -258,10 +298,8 @@ Built before the plan is fixed, to answer what reading cannot:
 
 ## 11. Open questions
 
-1. Which native module moves the cursor on the three systems (license, prebuilt binaries,
-   maintenance)?
-2. The video contains the system's cursor, one video delay late, and Chrome ignores the request
+1. The video contains the system's cursor, one video delay late, and Chrome ignores the request
    to leave it out (inksplat `spec/06_static_presenter/DESIGN.md`). The phone can draw its own
    immediate marker, but then two are visible. Does a capture path without the cursor exist?
-3. Should the crop have a margin, so the phone can move the view before new video arrives? It
+2. Should the crop have a margin, so the phone can move the view before new video arrives? It
    needs each frame matched to its area.

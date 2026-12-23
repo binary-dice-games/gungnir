@@ -15,6 +15,8 @@ phone connects to it from the browser, with nothing to install.
   still and moves the cursor inside it.
 - **Left thumb for the buttons and the zoom:** left and right click, and a slider
   that trades a larger area for more precision.
+- **Nothing to type:** the server shows a QR code; scan it with the phone's camera
+  and click **Allow** on the computer.
 - **Works offline too:** with internet, the phone opens a public page; without it,
   the server provides the page over the local network.
 - **Works with any program:** gungnir moves the computer's own cursor. It is
@@ -46,6 +48,7 @@ Needs Node.js 22.12+ and CMake 3.21+. See [docs/building.md](docs/building.md).
 |------|----------|
 | [docs/building.md](docs/building.md) | Prerequisites, build, check and test |
 | [spec/01_core_features/DESIGN.md](spec/01_core_features/DESIGN.md) | How gungnir is meant to work |
+| [spec/01_core_features/PLAN.md](spec/01_core_features/PLAN.md) | Implementation steps and their state |
 | [spec/INDEX.md](spec/INDEX.md) | Index of the project specifications |
 | [CHANGELOG.md](CHANGELOG.md) | User-facing changes |
 | [CLAUDE.md](CLAUDE.md) | Coding style and project rules for agents and contributors |
