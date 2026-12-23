@@ -186,6 +186,28 @@ describe('room over the memory network', () => {
     expect(() => ana.mediaParams({ fps: 3 })).toThrow(SessionError);
   });
 
+  it('keeps isolated guests from seeing or reaching each other', async () => {
+    const host = await room.start({ isolateGuests: true });
+    const ana = await room.join('Ana');
+    const ben = await room.join('Ben');
+    const names: string[] = [];
+    ben.on('peers', (list) => names.push(...list.map((p) => p.name)));
+    await until(() => host.peers().length === 3 && ana.host() && ben.host(), 'room ready');
+    const atHost: unknown[] = [];
+    const atBen: unknown[] = [];
+    host.channel('x').on('message', (m) => atHost.push(m));
+    ben.channel('x').on('message', (m) => atBen.push(m));
+    ana.channel('x').send('to all');
+    ana.channel('x').send('to ben', { to: ben.me.id });
+    ana.channel('x').send('last', { to: host.me.id });
+    await until(() => atHost.length === 2, 'delivery');
+    await settle();
+    expect(atHost).toEqual(['to all', 'last']);
+    expect(atBen).toEqual([]);
+    expect(names).not.toContain('Ana');
+    expect(ben.peers().map((p) => p.name)).not.toContain('Ana');
+  });
+
   it('rejects a guest without a token', async () => {
     await expect(createSession({ role: 'guest' })).rejects.toMatchObject({ reason: 'bad-token' });
   });

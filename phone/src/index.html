@@ -1,0 +1,260 @@
+<!doctype html>
+<!-- MIT License © 2026 Binary Dice Games -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src data:"
+    />
+    <meta name="theme-color" content="#101418" />
+    <link rel="icon" href="data:," />
+    <title>gungnir</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: #101418;
+        color: #e8edf2;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #board {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+      }
+      #strip {
+        width: 18%;
+        min-width: 140px;
+        display: flex;
+        gap: 4px;
+        padding: 4px;
+      }
+      .mirror,
+      .mirror #strip {
+        flex-direction: row-reverse;
+      }
+      #zoom,
+      .button {
+        touch-action: none;
+        border-radius: 10px;
+        background: #1d2630;
+        color: #b6c3d0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #zoom {
+        flex: 1;
+        min-width: 44px;
+        position: relative;
+        overflow: hidden;
+        font-size: 14px;
+      }
+      #level {
+        position: absolute;
+        inset: auto 0 0;
+        background: #2a5580;
+      }
+      #zoom span {
+        position: relative;
+      }
+      #buttons {
+        flex: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      #right {
+        flex: 1;
+      }
+      #left {
+        flex: 1.6;
+      }
+      .button.held {
+        background: #ff8c1a;
+        color: #101418;
+      }
+      #view {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+        touch-action: none;
+        background: #000;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: fill;
+        pointer-events: none;
+      }
+      #marker {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 18px;
+        height: 18px;
+        margin: -9px;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        outline: 1px solid #000;
+        pointer-events: none;
+      }
+      #marker.held {
+        border-color: #ff8c1a;
+      }
+      #note {
+        position: absolute;
+        left: 50%;
+        top: 12px;
+        transform: translateX(-50%);
+        max-width: 80%;
+        padding: 6px 14px;
+        border-radius: 16px;
+        background: #101418e0;
+        pointer-events: none;
+        text-align: center;
+      }
+      #open {
+        position: absolute;
+        right: 6px;
+        top: 6px;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: #101418a0;
+        color: #fff;
+        font-size: 22px;
+      }
+      .cover {
+        position: fixed;
+        inset: 0;
+        padding: 20px max(24px, env(safe-area-inset-left));
+        background: #101418;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        text-align: center;
+        overflow: auto;
+      }
+      .cover p {
+        margin: 0;
+        max-width: 34em;
+      }
+      .cover button {
+        font: inherit;
+        padding: 10px 28px;
+        border: 0;
+        border-radius: 12px;
+        background: #1f6fc4;
+        color: #fff;
+      }
+      #go {
+        font-size: 24px;
+        padding: 18px 56px;
+      }
+      #safety {
+        font-size: 48px;
+        letter-spacing: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+      #settings label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 24px;
+        width: min(100%, 26em);
+        min-height: 40px;
+        text-align: left;
+      }
+      #settings input {
+        width: 24px;
+        height: 24px;
+      }
+      #settings select {
+        font: inherit;
+        padding: 4px;
+      }
+      #about {
+        font-size: 13px;
+        color: #b6c3d0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="board">
+        <div id="strip">
+          <div id="zoom">
+            <div id="level"></div>
+            <span id="zoom-text">1.0x</span>
+          </div>
+          <div id="buttons">
+            <div class="button" id="right">Right</div>
+            <div class="button" id="left">Left</div>
+          </div>
+        </div>
+        <div id="view">
+          <video id="video" autoplay muted playsinline></video>
+          <div id="marker" hidden></div>
+          <div id="note" role="status" hidden></div>
+          <button id="open" aria-label="Settings">&#9881;</button>
+        </div>
+      </div>
+
+      <section class="cover" id="wait" hidden>
+        <p id="safety"></p>
+        <p id="message" role="status"></p>
+        <button id="again" hidden>Try again</button>
+      </section>
+
+      <section class="cover" id="settings" hidden>
+        <label>Aim also while touching <input type="checkbox" id="set-aimWhileTouching" /></label>
+        <label
+          >The thumb works like
+          <select id="set-touchStyle">
+            <option value="touchpad">a touchpad</option>
+            <option value="direct">a touch screen</option>
+          </select></label
+        >
+        <label>Left-handed layout <input type="checkbox" id="set-mirror" /></label>
+        <label>Marker at the cursor <input type="checkbox" id="set-marker" /></label>
+        <p id="about"></p>
+        <button id="close">Done</button>
+      </section>
+
+      <section class="cover" id="turn" hidden><p>Turn the phone sideways.</p></section>
+
+      <section class="cover" id="start">
+        <button id="go">Start</button>
+        <p>Turn the phone sideways and hold it with both hands.</p>
+      </section>
+    </main>
+    <script src="phone.js"></script>
+  </body>
+</html>

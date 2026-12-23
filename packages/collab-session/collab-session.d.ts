@@ -127,6 +127,11 @@ export interface SessionOptions {
    */
   sharedEncoder?: boolean;
   /**
+   * Host: a guest sees only the host, its messages reach only the host, and it gets no video until
+   * it is the one of `setVideoPeer`. Default false.
+   */
+  isolateGuests?: boolean;
+  /**
    * Receives one line per step of making a connection (arguments as for console.log):
    * trackers, announces, offers, answers, ICE and channel states. No secrets are logged.
    */
@@ -177,6 +182,8 @@ export class Session {
    * own stream is not sent back to it.
    */
   setRelay(source: string | null): void;
+  /** Host, with `isolateGuests`: the one guest that gets the video; null: nobody. */
+  setVideoPeer(id: string | null): void;
   /** Host: the video guest `peerId` sends on its uplink (frames only while asked), or null. */
   uplink(peerId: string): MediaStream | null;
   /** Host: whether guest `peerId` sends its uplink, and with which limits. */

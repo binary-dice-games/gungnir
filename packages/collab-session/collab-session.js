@@ -23,7 +23,8 @@
  * at commit cefed2ab39c3942dc56854bf2c9d5ea8aa36131a. Changes for gungnir: invite fragment
  * `gungnir=`, protocol `gungnir/1`; `makeOffer` and `makeAnswer` are exported for the local
  * rendezvous; a guest's receiver plays frames at once (`jitterBufferTarget`); no uplink is offered
- * (`prepareOffer`), as phones send no video.
+ * (`prepareOffer`), as phones send no video; the option `isolateGuests` with `setVideoPeer`: a guest
+ * sees only the host in the roster, its messages are not relayed, and it gets no video until chosen.
  *
  *   import { createSession } from './collab-session.js';
  *   const host = await createSession({ role: 'host', me: { name: 'Ana', color: '#e5484d' },
@@ -974,6 +975,12 @@ class MediaController {
     }
   }
 
+  /** Host: only guest `id` gets the video from now on; null: nobody. (gungnir addition) */
+  setVideoPeer(id) {
+    this.videoPeer = id;
+    this.retrack();
+  }
+
   /** Host: turns frame forwarding on where the browser can; called once, before any link. */
   enableForwarding(on) {
     this.encoded = this.role === 'host' && on && canForwardFrames();
@@ -1168,6 +1175,9 @@ class MediaController {
 
   /** @private What the downlink of `rec` carries now. */
   trackFor(rec) {
+    if (this.videoPeer !== undefined && (rec.peerId === null || rec.peerId !== this.videoPeer)) {
+      return this.placeholder(); // gungnir: only the chosen guest gets the video
+    }
     const source = this.source();
     if (source !== null && source === this.self) {
       if (this.shared?.ready && !this.router.reencodes(rec)) {
@@ -2064,6 +2074,10 @@ export class Session {
     this.media = new MediaController(this.role, (event, detail) => this.emit(event, detail));
     this.media.videoCodecs = options.videoCodecs;
     this.media.self = this.me.id;
+    this.isolateGuests = this.role === 'host' && options.isolateGuests === true;
+    if (this.isolateGuests) {
+      this.media.videoPeer = null;
+    }
     this.media.sendTo = (peerId, m) => {
       const entry = this.links.get(peerId);
       if (entry) {
@@ -2085,6 +2099,20 @@ export class Session {
   setRelay(source) {
     this.hostOnly();
     this.media.setRelay(source);
+  }
+
+  /**
+   * Host, with `isolateGuests`: the one guest that gets the video, or null for none (as at the
+   * start). (gungnir addition)
+   */
+  setVideoPeer(id) {
+    this.hostOnly();
+    this.media.setVideoPeer(id);
+  }
+
+  /** @private The people guest `id` is told about. (gungnir addition) */
+  peersFor(id) {
+    return this.isolateGuests ? this.peers().filter((p) => p.role === 'host' || p.id === id) : this.peers();
   }
 
   /** Host: the video a guest sends on its uplink (only while asked), or null. (inksplat addition) */
@@ -2477,7 +2505,7 @@ export class Session {
       if (!to || to === this.me.id) {
         this.deliver(env.c, env.m, from);
       }
-      if (to !== this.me.id) {
+      if (to !== this.me.id && !this.isolateGuests) {
         const out = { c: env.c, m: env.m, f: from };
         for (const [id, other] of this.links) {
           if (id !== from && (!to || id === to)) {
@@ -2616,7 +2644,7 @@ export class Session {
       this.media.named(entry.link.pc, m.id);
     }
     this.roster.set(m.id, { ...entry.peer });
-    this.sendControlTo(entry, { t: 'welcome', host: this.roster.get(this.me.id), peers: this.peers(), locked: this.locked });
+    this.sendControlTo(entry, { t: 'welcome', host: this.roster.get(this.me.id), peers: this.peersFor(m.id), locked: this.locked });
     this.broadcastRoster();
     this.emit('peers', this.peers());
     this.joined(entry.peer);
@@ -2671,7 +2699,9 @@ export class Session {
 
   /** @private */
   broadcastRoster() {
-    this.broadcastControl({ t: 'roster', peers: this.peers() });
+    for (const [id, entry] of this.links) {
+      this.sendControlTo(entry, { t: 'roster', peers: this.peersFor(id) });
+    }
   }
 
   /** @private */

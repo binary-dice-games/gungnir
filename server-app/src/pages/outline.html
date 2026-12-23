@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- MIT License © 2026 Binary Dice Games -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'"
+    />
+    <title>gungnir outline</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+      #border {
+        position: absolute;
+        left: 0;
+        top: 0;
+        box-sizing: border-box;
+        /* BORDER in displays.ts */
+        border: 3px solid #ff8c1a;
+        will-change: transform;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="border" hidden></div>
+    <script src="outline.js"></script>
+  </body>
+</html>
