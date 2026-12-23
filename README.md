@@ -8,12 +8,13 @@ phone connects to it from the browser, with nothing to install.
 > the text below describes what gungnir is meant to do.
 
 - **Wrist and arm for the overall position:** the phone's gyroscope moves the
-  cursor, like the air mouse of an LG TV remote. With it moves the *capture
-  area*, a rectangle of the computer's screen with the same aspect ratio as the
-  phone's screen. The movement is smoothed so hand tremor does not shake it.
-- **Thumb for the precise movements:** the capture area is streamed to the
-  phone. Click and drag on the video to click and draw at that place of the
-  computer's screen.
+  cursor, like the air mouse of an LG TV remote. With it moves the *area*, a
+  rectangle of the computer's screen that is streamed to the phone. The movement
+  is smoothed so hand tremor does not shake it.
+- **Right thumb for the precise movements:** touching the video holds the area
+  still and moves the cursor inside it.
+- **Left thumb for the buttons and the zoom:** left and right click, and a slider
+  that trades a larger area for more precision.
 - **Works with any program:** gungnir moves the computer's own cursor. It is
   meant for remote brainstorming with
   [inksplat](https://github.com/binary-dice-games/inksplat) or other tools.
@@ -42,6 +43,7 @@ Needs Node.js 22.12+ and CMake 3.21+. See [docs/building.md](docs/building.md).
 | File | Contents |
 |------|----------|
 | [docs/building.md](docs/building.md) | Prerequisites, build, check and test |
+| [spec/01_core_features/DESIGN.md](spec/01_core_features/DESIGN.md) | How gungnir is meant to work |
 | [spec/INDEX.md](spec/INDEX.md) | Index of the project specifications |
 | [CHANGELOG.md](CHANGELOG.md) | User-facing changes |
 | [CLAUDE.md](CLAUDE.md) | Coding style and project rules for agents and contributors |
