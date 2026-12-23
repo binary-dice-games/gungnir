@@ -4,9 +4,9 @@ gungnir turns your phone into a precise air mouse for drawing on your
 computer's screen. A server runs on the computer (Windows, Linux or macOS); the
 phone connects to it from the browser, with nothing to install.
 
-> **Status:** works from source over the local network, tried only by automated tests on
-> Linux; macOS and iPhones are untested. The online way and installers are still to come
-> ([plan](spec/01_core_features/PLAN.md)).
+> **Status:** complete, but tried only by automated tests on
+> Linux; macOS and iPhones are untested. The way over the internet starts working once the phone
+> page is published ([docs/publishing.md](docs/publishing.md)).
 
 - **Wrist and arm for the overall position:** the phone's gyroscope moves the
   cursor, like the air mouse of an LG TV remote. With it moves the *area*, a
@@ -19,8 +19,8 @@ phone connects to it from the browser, with nothing to install.
 - **Nothing to type:** the server shows a QR code; scan it with the phone's camera
   and click **Allow** on the computer.
 - **The area is outlined** on the computer's screen.
-- **No internet needed:** the server provides the phone's page over the local network. (Planned:
-  a public page when there is internet, which avoids the phone's certificate warning.)
+- **With or without internet:** with it, the phone opens a public page; without it, the computer
+  provides the page over the local network. Mouse and video always go directly between the two.
 - **Works with any program:** gungnir moves the computer's own cursor. It is
   meant for remote brainstorming with
   [inksplat](https://github.com/binary-dice-games/inksplat) or other tools.
@@ -53,6 +53,7 @@ See [docs/using-gungnir.md](docs/using-gungnir.md) for the phone's controls, set
 | `packages/motion/` | Aim filter, gestures, cursor and area; pure functions |
 | `packages/protocol/` | Messages, settings and the link |
 | `packages/collab-session/` | WebRTC session, copied from inksplat |
+| `scripts/` | Build of the public site |
 | `tests/` | Tests, registered with ctest |
 | `cmake/` | CMake modules |
 | `docs/` | Documentation |
@@ -65,6 +66,8 @@ See [docs/using-gungnir.md](docs/using-gungnir.md) for the phone's controls, set
 |------|----------|
 | [docs/building.md](docs/building.md) | Prerequisites, build, check and test |
 | [docs/using-gungnir.md](docs/using-gungnir.md) | Connecting, controls, settings, problems |
+| [docs/publishing.md](docs/publishing.md) | The public page, installers, signing and releases |
+| [docs/manual-testing.md](docs/manual-testing.md) | Checks by hand on real devices |
 | [spec/01_core_features/DESIGN.md](spec/01_core_features/DESIGN.md) | How gungnir is meant to work |
 | [spec/01_core_features/PLAN.md](spec/01_core_features/PLAN.md) | Implementation steps and their state |
 | [spec/INDEX.md](spec/INDEX.md) | Index of the project specifications |

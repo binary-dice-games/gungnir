@@ -20,7 +20,14 @@ export type Status =
   | { s: 'lost' }
   | {
       s: 'failed';
-      reason: 'unknown-room' | 'unreachable' | 'no-path' | 'protocol' | 'refused' | 'no-webrtc';
+      reason:
+        | 'unknown-room'
+        | 'unreachable'
+        | 'no-tracker'
+        | 'no-path'
+        | 'protocol'
+        | 'refused'
+        | 'no-webrtc';
     };
 
 export interface ConnectionEvents {
@@ -68,6 +75,8 @@ export class Connection {
 
   constructor(
     private readonly token: string,
+    /** The trackers of the public page; none on the page the computer serves. */
+    private readonly trackers: string[],
     private readonly events: ConnectionEvents,
   ) {}
 
@@ -79,13 +88,14 @@ export class Connection {
       this.events.status({ s: 'failed', reason: 'no-webrtc' });
       return;
     }
+    const online = this.trackers.length > 0;
     const session = await createSession({
       role: 'guest',
       token: this.token,
       peerId: phoneId(),
       protocol: PROTOCOL,
       me: { name: deviceName(navigator.userAgent) },
-      rendezvous: [new LocalGuest(post)],
+      rendezvous: [online ? { kind: 'torrent', urls: this.trackers } : new LocalGuest(post)],
       iceServers: [],
       reconnectMs: 24 * 3600 * 1000,
     });
@@ -117,8 +127,24 @@ export class Connection {
     session.on(
       'status',
       mine(({ stage }) => {
-        if (stage === 'unknown-room' || stage === 'unreachable' || stage === 'no-path') {
+        if (
+          stage === 'unknown-room' ||
+          stage === 'unreachable' ||
+          stage === 'no-tracker' ||
+          stage === 'no-path' ||
+          stage === 'protocol'
+        ) {
           this.events.status({ s: 'failed', reason: stage });
+        }
+      }),
+    );
+    // Trackers cannot tell why nobody answers; the session reports it after a while.
+    session.on(
+      'error',
+      mine((e) => {
+        if (online && 'reason' in e && (e.reason === 'no-answer' || e.reason === 'ice-failed')) {
+          const reason = e.reason === 'no-answer' ? 'unknown-room' : 'no-path';
+          this.events.status({ s: 'failed', reason });
         }
       }),
     );

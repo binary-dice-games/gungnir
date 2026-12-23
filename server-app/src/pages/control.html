@@ -112,14 +112,18 @@
         <p class="center soft" id="network">
           The phone must be on the same network as this computer.
         </p>
+        <p class="center soft" id="note" hidden></p>
         <p class="center" id="addresses" hidden>
           <label
             >Network
             <select id="address"></select
           ></label>
         </p>
-        <div class="row"><button id="copy">Copy link</button></div>
-        <details class="card">
+        <div class="row">
+          <button id="copy">Copy link</button>
+          <button id="way"></button>
+        </div>
+        <details class="card" id="warning">
           <summary>The phone warns about the connection. Is that right?</summary>
           <p>
             Yes, the first time. The page comes from this computer, which made its own certificate.

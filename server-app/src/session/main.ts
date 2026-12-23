@@ -27,26 +27,32 @@ let capturing: Size | null = null;
 const fail = (e: unknown): void =>
   bridge.send({ t: 'error', message: e instanceof Error ? e.message : String(e) });
 
-async function start(token: string): Promise<void> {
+async function start(token: string, trackers: string[]): Promise<void> {
   session?.close();
   session = null;
   peers = new Map();
+  const online = trackers.length > 0;
   const rendezvous = new LocalHost();
+  local = online ? null : rendezvous;
   const s = await createSession({
     role: 'host',
     token,
     protocol: PROTOCOL,
     me: { name: 'gungnir' },
-    rendezvous: [rendezvous],
+    rendezvous: [online ? { kind: 'torrent', urls: trackers } : rendezvous],
     // No STUN and no TURN: only devices of the same network connect.
     iceServers: [],
     isolateGuests: true,
     forwardFrames: false,
   });
   session = s;
-  local = rendezvous;
   s.setMedia(video.stream);
   limitVideo();
+  s.on('status', ({ stage }) => {
+    if (stage === 'tracker' && s === session) {
+      bridge.send({ t: 'announced', token });
+    }
+  });
   s.on('peers', () => {
     updates = updates.then(() => updatePeers(s)).catch(fail);
   });
@@ -103,7 +109,7 @@ async function allow(peer: string | null, display: Size): Promise<void> {
 async function run(c: SessionCommand): Promise<void> {
   switch (c.t) {
     case 'start':
-      return start(c.token);
+      return start(c.token, c.trackers);
     case 'offer': {
       const answer = (await local?.answer(c.offer).catch(() => null)) ?? null;
       bridge.send({ t: 'answer', id: c.id, answer });

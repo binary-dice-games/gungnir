@@ -24,6 +24,8 @@ export interface Settings {
   fps: number;
   /** Largest width of the video in pixels. */
   videoWidth: number;
+  /** Connect over the local network only, also when there is internet. */
+  offline: boolean;
 }
 
 type Rule =
@@ -43,6 +45,7 @@ const RULES: Record<keyof Settings, Rule> = {
   outline: { value: true },
   fps: { value: 60, min: 10, max: 60 },
   videoWidth: { value: 1280, min: 640, max: 2560 },
+  offline: { value: false },
 };
 
 /** The settings the phone may change. */

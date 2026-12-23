@@ -20,9 +20,13 @@ const FAILURES: Record<Extract<Status, { s: 'failed' }>['reason'], string> = {
   'unknown-room': 'This code is no longer valid. Scan the code gungnir shows now on the computer.',
   unreachable:
     'The computer does not answer. Is gungnir running, and is the phone on the same network?',
+  'no-tracker':
+    'The services that introduce the phone to the computer cannot be reached. Click Connect ' +
+    'without internet on the computer and scan the new code.',
   'no-path':
     'This network does not let the phone and the computer talk to each other. Guest networks ' +
-    'often do that: use another one, or the hotspot of the phone.',
+    'often do that: use another one, or the hotspot of the phone. If the browser asked for access ' +
+    'to devices on your network, allow it.',
   protocol:
     'The phone page and gungnir on the computer have different versions. Reload this page; if ' +
     'that does not help, update gungnir.',
@@ -212,8 +216,10 @@ function onMessage(m: Output): void {
 }
 
 const token = tokenOf(location.hash);
+const trackers =
+  document.querySelector<HTMLMetaElement>('meta[name=gungnir-trackers]')?.content ?? '';
 const connection = token
-  ? new Connection(token, {
+  ? new Connection(token, trackers.split(' ').filter(Boolean), {
       status(next) {
         status = next;
         released();

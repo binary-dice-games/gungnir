@@ -126,6 +126,9 @@ GitHub Pages in the repository's settings.
 **Tests:** `online` (e2e with a local fake tracker, copied from inksplat: joining, and the
 offline code when the tracker is down), `site_build`. By hand: round trip time online against
 offline, recorded here.
+**Result:** done except by hand. The app also checks that the public page answers, so it stays usable
+before the page is published. Open: merging to `main`, turning on GitHub Pages, real trackers, and
+the round trip time.
 
 ## 9. Settings
 
@@ -141,6 +144,8 @@ between runs.
 **Deliverables:** `docs/manual-testing.md`; fixes and final *(tune)* values.
 **Tests:** by hand: an inksplat session of 15 minutes on each system, handwriting at 4x zoom,
 lines longer than the area, Wi-Fi turned off while drawing.
+**Result:** `docs/manual-testing.md` written. The checks need a person: open, so the *(tune)* marks
+stay.
 
 ## 11. Packages and documentation
 
@@ -149,6 +154,9 @@ lines longer than the area, Wi-Fi turned off while drawing.
 `docs/using-gungnir.md`; README and CHANGELOG. Signing needs certificates from the user;
 unsigned builds are for testing.
 **Tests:** `package` (the packed app starts and refuses debugging switches).
+**Result:** done. AppImage and deb were made on Linux, where the packed app was started; the Windows and
+macOS installers and the release workflow never ran. Windows is x64 only, macOS has one installer per
+processor: npm installs `koffi` for one processor at a time. No automatic updates.
 
 ## Completion Criteria
 

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright-core';
 import type { ElectronApplication, Page } from 'playwright-core';
 import type { Area, Point } from '@gungnir/motion';
+import type { Online } from '@gungnir/protocol';
 import { buildServerApp } from '../../server-app/scripts/build.mjs';
 import { startXvfb } from './xvfb';
 
@@ -34,7 +35,8 @@ export class TestApp {
     private readonly cleanups: (() => void)[],
   ) {}
 
-  static async launch(): Promise<TestApp> {
+  /** `online`: the page and trackers for the online way; without it there is only the offline one. */
+  static async launch(online?: Online): Promise<TestApp> {
     // Inside server-app, so that the app finds its native module.
     const release = join(root, 'server-app', 'release');
     mkdirSync(release, { recursive: true });
@@ -58,7 +60,11 @@ export class TestApp {
         executablePath: createRequire(import.meta.url)('electron') as string,
         // Chromium's sandbox needs privileges that containers lack.
         args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), join(dir, 'main.js')],
-        env: { ...env, GUNGNIR_TEST_DATA: data },
+        env: {
+          ...env,
+          GUNGNIR_TEST_DATA: data,
+          GUNGNIR_TEST_ONLINE: JSON.stringify(online ?? null),
+        },
         timeout: 60_000,
       });
       return new TestApp(electron, cleanups);
@@ -108,7 +114,7 @@ export class TestApp {
   /** The link in the QR code, over loopback: a container may not reach its own address. */
   async link(): Promise<string> {
     const control = await this.page('control');
-    await control.locator('#connect').waitFor();
+    await control.locator('#code').waitFor();
     await control.locator('#copy').click();
     const url = await this.electron.evaluate(({ clipboard }) => clipboard.readText());
     return url.replace(/\/\/[\d.]+:/, '//127.0.0.1:');

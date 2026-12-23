@@ -2,14 +2,20 @@
 
 ## Connect
 
-1. Start gungnir on the computer (`npm install`, then `npm start`). Windows asks whether it may use
-   the network the first time: allow private networks.
+1. Start gungnir on the computer (from source: `npm install`, then `npm start`). Windows asks
+   whether it may use the network the first time: allow private networks.
 2. Point the phone's camera at the QR code and open the link. Phone and computer must be on the
-   same network; internet is not needed.
-3. The first time, the phone warns about the certificate, because the page comes from your computer.
+   same network.
+3. Only without internet: the first time, the phone warns about the certificate, because the page
+   comes from your computer.
    Android: **Advanced**, **Proceed**. iPhone: **Show Details**, **visit this website**.
 4. Tap **Start** and turn the phone sideways.
 5. Compare the six digits on both screens and click **Allow** on the computer.
+
+With internet, the code opens a public page; without it, or with **Connect without internet**, a page
+from your computer. Mouse and video go directly between phone and computer either way. Over the
+internet, public WebTorrent trackers introduce the two: they see both internet addresses and
+encrypted messages, not the code's secret.
 
 After a lost connection or a reload the phone comes back without a question. **Stop and
 disconnect** forgets it and makes a new code.
@@ -41,7 +47,8 @@ The window on the computer has all of them, the phone's gear those that concern 
 
 - **The phone does not reach the computer:** check the network and the computer's firewall. Guest
   networks often keep devices apart; the phone's hotspot works. With several networks (VPN, virtual
-  machines) choose the right one under the code.
+  machines) choose the right one under the code. If the browser asks for access to devices on your
+  network, allow it.
 - **Turning the phone does nothing:** the gear shows the motion samples per second. If it is 0, allow
   motion sensors for the page in the browser's settings.
 - **Windows does not react to clicks in one program:** programs run as administrator accept input

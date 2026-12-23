@@ -15,6 +15,7 @@ import {
   globalShortcut,
   ipcMain,
   nativeImage,
+  net,
   screen,
   session,
   shell,
@@ -28,7 +29,7 @@ import {
   deviceName,
   phoneLink,
 } from '@gungnir/protocol';
-import type { Output, Settings } from '@gungnir/protocol';
+import type { Online, Output, Settings } from '@gungnir/protocol';
 import type { Area, Size } from '@gungnir/motion';
 import type { ControlCommand, ControlState, SessionCommand, SessionReport } from '../shared/bridge';
 import { Control } from './control';
@@ -37,12 +38,15 @@ import type { DisplayInfo } from './displays';
 import { createDriver } from './driver';
 import type { InputDriver } from './driver';
 import { LocalServer, PORT, addresses, fingerprintOf, loadCertificate } from './local-server';
+import type { Certificate } from './local-server';
 import { Outline, canHideFromCapture } from './outline';
 import { Pairing } from './pairing';
 import { readJson, writeJson } from './store';
 
 const SHORTCUT = 'Control+Alt+G';
 const ANSWER_MS = 10_000;
+/** How long the public page and a tracker may take before the offline way is used. */
+const ONLINE_MS = 8000;
 
 export interface AppOptions {
   /** Where the built files are. */
@@ -51,6 +55,8 @@ export interface AppOptions {
   driver?: InputDriver;
   /** The port to try first; 0 for any. */
   port?: number;
+  /** The public page and trackers; null: only the offline way. */
+  online: Online | null;
 }
 
 export class GungnirApp {
@@ -66,8 +72,14 @@ export class GungnirApp {
   private sessionWindow: BrowserWindow | null = null;
   private readonly outline: Outline;
   private tray: Tray | null = null;
+  private certificate: Certificate | null = null;
   private server: LocalServer | null = null;
+  /** Starts and stops of the server, one after the other. */
+  private serverWork: Promise<void> = Promise.resolve();
   private fingerprint = '';
+  private way = { offline: true, ready: false, note: null as string | null };
+  /** Resolves when the room is announced on a tracker. */
+  private announced: () => void = () => {};
   private token = '';
   private links: ControlState['links'] = [];
   private error: string | null = null;
@@ -97,14 +109,8 @@ export class GungnirApp {
       send: (m, fast) => this.toPhone(m, fast),
     });
     this.answerCaptures();
-    const certificate = await loadCertificate(join(app.getPath('userData'), 'certificate.json'));
-    this.fingerprint = fingerprintOf(certificate);
-    this.server = await LocalServer.start({
-      certificate,
-      pageDir: join(this.dir, 'phone'),
-      onOffer: (offer) => this.answerOffer(offer),
-      port: this.options.port ?? PORT,
-    });
+    this.certificate = await loadCertificate(join(app.getPath('userData'), 'certificate.json'));
+    this.fingerprint = fingerprintOf(this.certificate);
     this.openSession();
     this.openTray();
     globalShortcut.register(SHORTCUT, () => this.togglePause());
@@ -234,6 +240,11 @@ export class GungnirApp {
         this.toSession({ t: 'settings', settings: this.settings });
         this.newRoom();
         break;
+      case 'announced':
+        if (m.token === this.token) {
+          this.announced();
+        }
+        break;
       case 'answer':
         this.offers.get(m.id)?.(m.answer);
         this.offers.delete(m.id);
@@ -284,6 +295,12 @@ export class GungnirApp {
       case 'pause':
         this.togglePause();
         break;
+      case 'way':
+        if (!this.pairing.allowed && !this.pairing.asking) {
+          this.change({ offline: c.offline });
+          this.newRoom();
+        }
+        break;
       case 'copy':
         clipboard.writeText(c.url);
         break;
@@ -294,7 +311,7 @@ export class GungnirApp {
         this.change(c.change);
         break;
       case 'defaults':
-        this.change(DEFAULT_SETTINGS);
+        this.change({ ...DEFAULT_SETTINGS, offline: this.settings.offline });
         break;
       case 'display':
         this.useDisplay(c.id);
@@ -305,12 +322,80 @@ export class GungnirApp {
   // ── Phones ──────────────────────────────────────────────────────────────────
 
   /** A new token: the QR code before is worth nothing now, and no phone is known. */
-  private newRoom(): void {
-    this.token = randomBytes(16).toString('base64url');
+  private newRoom(offline = this.settings.offline, note: string | null = null): void {
+    const { online } = this.options;
+    const token = (this.token = randomBytes(16).toString('base64url'));
+    const useOnline = online !== null && !offline;
     this.pairing.reset();
-    this.toSession({ t: 'start', token: this.token });
-    void this.refresh(true);
+    this.way = { offline: !useOnline, ready: false, note };
+    this.links = [];
     this.update();
+    const ready = useOnline ? this.checkOnline(online) : Promise.resolve();
+    this.toSession({ t: 'start', token, trackers: useOnline ? online.trackers : [] });
+    void Promise.all([ready, this.serve(!useOnline)]).then(
+      () => {
+        if (token === this.token) {
+          this.way.ready = true;
+          void this.refresh(true);
+        }
+      },
+      () => {
+        if (token !== this.token) {
+          return;
+        }
+        if (useOnline) {
+          this.newRoom(
+            true,
+            'The way over the internet cannot be used now, so this is the other one.',
+          );
+        } else {
+          this.error = 'The local server could not start.';
+          this.update();
+        }
+      },
+    );
+  }
+
+  /**
+   * Resolves when a phone could connect online: the page is there and a tracker knows the room.
+   * Rejects when that takes too long.
+   */
+  private async checkOnline(online: Online): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('no answer in time')), ONLINE_MS);
+    });
+    const announced = new Promise<void>((resolve) => (this.announced = resolve));
+    const page = net.fetch(online.page, { cache: 'no-store' }).then((response) => {
+      if (!response.ok) {
+        throw new Error(`the page answered ${response.status}`);
+      }
+    });
+    try {
+      await Promise.race([Promise.all([page, announced]), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Starts or stops the local server: it runs only for the offline way. */
+  private serve(on: boolean): Promise<void> {
+    const work = this.serverWork.then(async () => {
+      if (on && !this.server && this.certificate) {
+        this.server = await LocalServer.start({
+          certificate: this.certificate,
+          pageDir: join(this.dir, 'phone'),
+          onOffer: (offer) => this.answerOffer(offer),
+          port: this.options.port ?? PORT,
+        });
+      } else if (!on && this.server) {
+        const { server } = this;
+        this.server = null;
+        await server.stop();
+      }
+    });
+    this.serverWork = work.catch(() => {});
+    return work;
   }
 
   private answerOffer(offer: string): Promise<string | null> {
@@ -491,17 +576,24 @@ export class GungnirApp {
 
   /** Looks at the network again: addresses change when the computer joins another one. */
   private async refresh(force = false): Promise<void> {
-    if (!this.server || !this.token || (!force && this.pairing.allowed)) {
-      if (this.pairing.allowed) {
-        this.update();
+    const { online } = this.options;
+    const { token } = this;
+    if (this.way.ready && (force || !this.pairing.allowed)) {
+      const port = this.server?.port;
+      let links: ControlState['links'] = [];
+      if (!this.way.offline && online) {
+        links = [{ address: '', name: '', url: phoneLink(online.page, token) }];
+      } else if (port !== undefined) {
+        links = (await addresses()).map((a) => ({
+          ...a,
+          url: phoneLink(`https://${a.address}:${port}/`, token),
+        }));
       }
-      return;
+      if (token !== this.token) {
+        return;
+      }
+      this.links = links;
     }
-    const { port } = this.server;
-    this.links = (await addresses()).map((a) => ({
-      ...a,
-      url: phoneLink(`https://${a.address}:${port}/`, this.token),
-    }));
     this.update();
   }
 
@@ -539,6 +631,7 @@ export class GungnirApp {
     const state: ControlState = {
       blocked: this.blocked,
       missing: this.missing(),
+      way: { ...this.way, choice: this.options.online !== null },
       links: this.links,
       fingerprint: this.fingerprint,
       asking: asking && { name: asking.name, code: asking.code },

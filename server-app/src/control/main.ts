@@ -102,9 +102,17 @@ function showCode(): void {
   const svg = $<SVGSVGElement>('code');
   svg.style.display = url ? '' : 'none';
   $('copy').hidden = !url;
+  const way = state?.way;
   $('network').textContent = url
     ? 'The phone must be on the same network as this computer.'
-    : 'This computer is not on a network. Connect it to the one your phone uses.';
+    : way?.ready
+      ? 'This computer is not on a network. Connect it to the one your phone uses.'
+      : 'Preparing the code.';
+  $('way').hidden = !way?.choice;
+  $('way').textContent = way?.offline ? 'Connect over the internet' : 'Connect without internet';
+  $('note').hidden = !way?.note;
+  $('note').textContent = way?.note ?? '';
+  $('warning').hidden = !way?.offline;
   if (url) {
     const { path, side } = qrPath(url);
     svg.setAttribute('viewBox', `0 0 ${side} ${side}`);
@@ -151,7 +159,7 @@ function show(s: ControlState): void {
   $('error').textContent = s.error;
   $('fingerprint').textContent = s.fingerprint;
 
-  const links = JSON.stringify(s.links);
+  const links = JSON.stringify([s.links, s.way]);
   if (links !== shownLinks) {
     shownLinks = links;
     $('addresses').hidden = s.links.length < 2;
@@ -178,6 +186,7 @@ $('copy').addEventListener('click', () => {
     setTimeout(() => ($('copy').textContent = 'Copy link'), 1500);
   }
 });
+$('way').addEventListener('click', () => bridge.send({ t: 'way', offline: !state?.way.offline }));
 $('allow').addEventListener('click', () => bridge.send({ t: 'answer', allow: true }));
 $('deny').addEventListener('click', () => bridge.send({ t: 'answer', allow: false }));
 $('pause').addEventListener('click', () => bridge.send({ t: 'pause' }));

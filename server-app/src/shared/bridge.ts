@@ -5,8 +5,11 @@ import type { Area, Size } from '@gungnir/motion';
 
 /** To the session window. */
 export type SessionCommand =
-  /** A new room; the one before, if any, ends. */
-  | { t: 'start'; token: string }
+  /**
+   * A new room; the one before, if any, ends. The phone comes through `trackers`, or, without
+   * any, through the local server.
+   */
+  | { t: 'start'; token: string; trackers: string[] }
   /** A sealed offer from the local server, to be answered with the same `id`. */
   | { t: 'offer'; id: number; offer: string }
   /** The only phone that gets video, or null. The display is captured only while there is one. */
@@ -19,6 +22,8 @@ export type SessionCommand =
 /** From the session window. */
 export type SessionReport =
   | { t: 'ready' }
+  /** The room of `token` is announced on a tracker. */
+  | { t: 'announced'; token: string }
   | { t: 'answer'; id: number; answer: string | null }
   | { t: 'joined'; peer: string; name: string; code: string }
   | { t: 'left'; peer: string }
@@ -33,6 +38,8 @@ export interface ControlState {
   blocked: string | null;
   /** The permissions macOS still needs. */
   missing: ('accessibility' | 'screen')[];
+  /** How a phone connects now, and whether that can be changed. */
+  way: { offline: boolean; choice: boolean; ready: boolean; note: string | null };
   links: { address: string; name: string; url: string }[];
   fingerprint: string;
   asking: { name: string; code: string } | null;
@@ -51,6 +58,8 @@ export type ControlCommand =
   | { t: 'answer'; allow: boolean }
   | { t: 'stop' }
   | { t: 'pause' }
+  /** Connect with or without internet from now on. */
+  | { t: 'way'; offline: boolean }
   | { t: 'copy'; url: string }
   | { t: 'permission'; which: 'accessibility' | 'screen' }
   | { t: 'settings'; change: Partial<Settings> }

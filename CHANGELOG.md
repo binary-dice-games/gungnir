@@ -15,3 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Outline of the captured area on the computer's screen.
 - Settings, among them aiming while touching, direct touch and a left-handed layout.
 - Pause (Ctrl+Alt+G) and Stop.
+- Connecting over the internet without a certificate warning, with a change to the local network
+  when that does not work.
+- Installers for Windows, macOS and Linux.

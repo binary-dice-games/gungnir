@@ -192,7 +192,9 @@ Rules:
 
 - The code holds only the page's address and a random token in the fragment, which browsers do
   not send to the web server. Trackers are built into the page, to keep the code easy to scan.
-- The app shows the offline code by itself when it reaches no tracker. The offline address is the
+- The app shows the online code only once the page answers and a tracker knows the room, and the
+  offline code by itself when that takes more than 8 seconds. A room has one way only, so changing
+  it makes a new token. The person's choice is kept. The offline address is the
   one of the network in use; with several (VPN, virtual machines) the app lists them to choose.
 - The token admits one phone. While it is connected nobody else can join. The same phone page
   reconnects with it, without a new scan or **Allow**, after a network drop or a phone lock:
@@ -223,8 +225,7 @@ Rules:
   requests, not a WebSocket: iPhones have refused WebSockets to a self-signed certificate even
   after the person accepted the page (check in the prototype).
 - It serves the phone page's files, which ship in the app, and the rendezvous, nothing else. It
-  runs while the app does, until the online way exists; then only while the offline QR code is
-  shown or an offline phone is connected.
+  runs only while the offline QR code is shown or an offline phone is connected.
 - It listens on the same port every time when that port is free, because a phone accepts a
   certificate for one address and port.
 - The certificate and its key are made on first use, are different on every computer, are readable
@@ -315,8 +316,11 @@ and a network without internet.
 
 ## 11. Open questions
 
-1. The video contains the system's cursor, one video delay late, and Chrome (and Electron on Linux)
+1. Chrome plans to ask before a public page connects by WebRTC to devices on the local network
+   (Local Network Access). The online page would then need one more tap; the offline way would not.
+
+2. The video contains the system's cursor, one video delay late, and Chrome (and Electron on Linux)
    ignores the request to leave it out (inksplat `spec/06_static_presenter/DESIGN.md`). The phone
    draws its own immediate marker as well. Does a capture path without the cursor exist?
-2. Should the crop have a margin, so the phone can move the view before new video arrives? It needs
+3. Should the crop have a margin, so the phone can move the view before new video arrives? It needs
    each frame matched to its area. The prototype's latency did not ask for it.

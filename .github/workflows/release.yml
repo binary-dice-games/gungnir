@@ -1,0 +1,76 @@
+# MIT License © 2026 Binary Dice Games
+# Releases gungnir: on a tag `v<version>`, checks, tests and packages the app on each system and
+# attaches the installers to a draft GitHub release of the tag. See docs/publishing.md for the
+# signing secrets; without them the installers are unsigned.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, runner: ubuntu-24.04, args: --linux }
+          - { name: macos, runner: macos-15, args: --mac }
+          - { name: windows, runner: windows-latest, args: --win }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the tag matches the app's version
+        shell: bash
+        run: |
+          version=$(node -p "require('./server-app/package.json').version")
+          test "${GITHUB_REF_NAME}" = "v${version}" || {
+            echo "tag ${GITHUB_REF_NAME} does not match server-app version ${version}"; exit 1; }
+      - run: npm run check
+      - run: npm test
+      # npm installs koffi's binary for this machine only; the Intel installer needs the other one.
+      - if: matrix.name == 'macos'
+        run: npm install --no-save --force @koromix/koffi-darwin-x64@3.5.1
+      - name: Package and attach to the draft release
+        working-directory: server-app
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ matrix.name == 'macos' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.name == 'macos' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          WIN_CSC_LINK: ${{ matrix.name == 'windows' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ matrix.name == 'windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # An empty variable is not "no certificate" to electron-builder (it reads it as a path).
+          for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID \
+            APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          extra=()
+          if [ "${{ matrix.name }}" = macos ]; then
+            if [ -z "${CSC_LINK:-}" ]; then
+              # Apple Silicon runs no unsigned app: signed ad hoc, for testing only.
+              extra=(-c.mac.identity=- -c.mac.hardenedRuntime=false)
+            elif [ -n "${APPLE_ID:-}" ]; then
+              extra=(-c.mac.notarize=true)
+            fi
+          fi
+          [ -n "${CSC_LINK:-}${WIN_CSC_LINK:-}" ] || export CSC_IDENTITY_AUTO_DISCOVERY=false
+          node scripts/build.mjs
+          npx electron-builder --config electron-builder.json ${{ matrix.args }} \
+            --publish always ${extra[@]+"${extra[@]}"}

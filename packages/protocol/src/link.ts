@@ -1,9 +1,22 @@
 // MIT License © 2026 Binary Dice Games
 /** @file The link in the QR code, and the safety code (spec/01_core_features/DESIGN.md section 6.1). */
 import { isToken } from '@gungnir/collab-session';
+import online from './online.json';
 
 /** Wire protocol id; changes only on incompatible changes. */
-export const PROTOCOL = 'gungnir/1';
+export const PROTOCOL = online.protocol;
+
+/** What the online way uses: the public phone page, and the trackers that introduce the two sides. */
+export interface Online {
+  page: string;
+  trackers: string[];
+}
+
+/** The page of this protocol, so that an app always meets a page that understands it. */
+export const ONLINE: Online = {
+  page: `${online.page}v${online.protocol.split('/')[1]}/`,
+  trackers: online.trackers,
+};
 
 /** Where the phone page posts its offer, on the local server. */
 export const OFFER_PATH = '/offer';

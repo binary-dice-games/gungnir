@@ -34,4 +34,7 @@ are skipped.
 
 `npm start` builds the app into `server-app/dist/` and starts it.
 
+`npm run package -w server-app` makes this system's installers in `server-app/release/`, and
+`node scripts/build-site.mjs` the public site in `site/` ([publishing.md](publishing.md)).
+
 `.github/workflows/ci.yml` runs these steps on Linux, macOS and Windows.

@@ -12,3 +12,8 @@ gungnir_add_test(settings tests/unit/store.test.ts)
 gungnir_add_test(x11_driver tests/e2e/x11-driver.test.ts PROJECT e2e)
 gungnir_add_test(connect tests/e2e/connect.test.ts PROJECT e2e)
 gungnir_add_test(phone_page tests/e2e/phone-page.test.ts PROJECT e2e)
+gungnir_add_test(site_build tests/unit/site-build.test.ts)
+gungnir_add_test(switches tests/unit/switches.test.ts)
+gungnir_add_test(online tests/e2e/online.test.ts PROJECT e2e)
+# Packs an unpacked build with electron-builder.
+gungnir_add_test(package tests/e2e/package.test.ts PROJECT e2e TIMEOUT 900)

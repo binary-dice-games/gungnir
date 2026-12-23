@@ -1,0 +1,9 @@
+{
+  "protocol": "gungnir/1",
+  "page": "https://binary-dice-games.github.io/gungnir/",
+  "trackers": [
+    "wss://tracker.openwebtorrent.com",
+    "wss://tracker.webtorrent.dev",
+    "wss://tracker.btorrent.xyz"
+  ]
+}
