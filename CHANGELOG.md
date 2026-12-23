@@ -6,3 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- Server app for Windows, Linux (X11) and macOS, and the phone page it serves: connect with a QR
+  code over the local network, without internet.
+- Aiming with the phone's gyroscope, precise movement with the thumb, left and right button, zoom.
+- Outline of the captured area on the computer's screen.
+- Settings, among them aiming while touching, direct touch and a left-handed layout.
+- Pause (Ctrl+Alt+G) and Stop.

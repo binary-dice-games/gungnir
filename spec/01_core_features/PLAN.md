@@ -1,6 +1,6 @@
 # 01_core_features - plan
 
-Design: `spec/01_core_features/DESIGN.md` ("DESIGN" below). Follow the steps in order; update this
+Design: `spec/01_core_features/DESIGN.md` ("DESIGN" below). Follow the steps in order (step 9 was done with step 7); update this
 plan before diverging from it and record each step's result when done.
 
 Steps 1 and 10 need a person with a real computer and phone. "By hand" marks those checks; the
@@ -44,6 +44,8 @@ step 7, and aim while touching, added to steps 3 and 6.
 every message, the link and its parser, the version check, the safety code.
 **Tests:** `session` (the copied unit tests that apply), `protocol` (hostile and random input
 refused, link round trip, version mismatch names the side to update, code independent of order).
+**Result:** done as planned. The copy also got `isolateGuests` and `setVideoPeer`: phones do not learn of
+each other, and only the allowed one gets video.
 
 ## 3. Motion model
 
@@ -55,6 +57,7 @@ control, double tap on zoom, cancelled touches, aim while touching), `pointer_mo
 area inside display for random input; no jump on lift; edge scrolling; zoom keeps the cursor's
 place; every corner of the display reachable; lost and reordered motion packets end in the same
 place).
+**Result:** done as planned. Lost and reordered packets are handled and tested in `control`.
 
 ## 4. Input driver
 
@@ -66,6 +69,8 @@ displays; the macOS Accessibility check; a clear refusal on Wayland.
 button state read back). `CLAUDE.md` gets the exception that a private Xvfb is not the real
 cursor. By hand: Windows with 150% scaling, macOS with a Retina display, a drag in a paint
 program.
+**Result:** done. `input_x11` is named `x11_driver`. The Windows and macOS drivers are not covered by
+automated tests; Windows uses the calls the prototype proved, macOS was never run. By hand: open.
 
 ## 5. Area stream
 
@@ -75,6 +80,9 @@ constant output size taken from the `view` message, low-delay encoder settings, 
 area moves over a still screen.
 **Tests:** `area_stream` (e2e, Electron under Xvfb with a test picture: the received frame shows
 the expected rectangle at several areas and zooms; no new key frame or size on zoom).
+**Result:** done. Its test is part of `phone_page`: colours of the received video at several areas and
+zooms, and a constant video size. Key frames are not counted. Delay from a change on the screen to
+the phone page, all in software in one Linux container without a real network: 43 to 76 ms.
 
 ## 6. Phone page
 
@@ -86,6 +94,8 @@ style and aim while touching.
 **Tests:** `phone_page` (e2e, Chrome with touch and simulated motion against a test server: the
 messages sent for each gesture; portrait sends nothing; hiding the page releases the button; each
 error text; accessibility).
+**Result:** done, against the real app instead of a test server. Not tested automatically: the texts
+for refused motion access, no path and version mismatch; accessibility.
 
 ## 7. Connecting and safety
 
@@ -103,6 +113,9 @@ token after **Stop**), `control` (release after silence, the real mouse), `outli
 goes), `connect` (e2e: Chrome opens the decoded link and
 moves the fake driver's cursor and draws). By hand: scanning with the iPhone and Android cameras,
 the certificate warning, no internet at all.
+**Result:** done over the offline way. The shortcut pauses and resumes (Ctrl+Alt+G). `outline` is part of
+`input_coordinates` and `phone_page`. By hand on Windows and Android: open. The outline was seen on
+Linux only, where it is drawn outside the area.
 
 ## 8. Online way
 
@@ -120,6 +133,7 @@ offline, recorded here.
 **Deliverables:** settings on the computer for the outline, aim speed, smoothing and display, kept
 between runs.
 **Tests:** `settings` (invalid stored values fall back).
+**Result:** done together with step 7.
 
 ## 10. Real use
 

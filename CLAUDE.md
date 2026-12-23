@@ -130,7 +130,8 @@ scripts are fine while developing.
   no fixed TCP ports (listen on port 0), no shared fixed temp directory names,
   no fixed sleeps (wait on the condition with `until(...)` and a bounded
   timeout). Never use the internet in tests.
-- Tests never move the real cursor or capture the real screen: use fakes.
+- Tests never move the real cursor or capture the real screen: use fakes, or a
+  private Xvfb (`tests/support/xvfb.ts`).
 - Keep motion code (filters, mapping, coordinates) in pure functions that take
   the time as a parameter, and test it with recorded or generated samples.
 

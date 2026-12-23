@@ -186,7 +186,7 @@ page, the session, the messages and the latency are the same.
    the phone shows too. The person compares them and clicks **Allow**. Both sides compute the
    code from the connection, as in inksplat Support.
 5. The window hides to the tray, whose menu has **Connect a phone** (the QR code again),
-   **Stop** and **Quit**.
+   **Pause**, **Stop** and **Quit**. On Linux it is minimised instead.
 
 Rules:
 
@@ -196,8 +196,9 @@ Rules:
   one of the network in use; with several (VPN, virtual machines) the app lists them to choose.
 - The token admits one phone. While it is connected nobody else can join. The same phone page
   reconnects with it, without a new scan or **Allow**, after a network drop or a phone lock:
-  it keeps a random key in session storage that the app remembers until it quits.
-- **Stop**, or a new QR code, makes a new token and forgets the phone.
+  it keeps a random key in session storage that the app remembers until it quits. The key is its
+  peer id, so `collab-session` never tells one phone about another (`isolateGuests`).
+- **Stop** makes a new token and forgets the phone.
 - The device name in the question ("iPhone", "Android phone") comes from the browser; it is a
   hint, not proof.
 - The QR window is left out of screen captures where the system can (Windows, macOS): gungnir is
@@ -222,7 +223,8 @@ Rules:
   requests, not a WebSocket: iPhones have refused WebSockets to a self-signed certificate even
   after the person accepted the page (check in the prototype).
 - It serves the phone page's files, which ship in the app, and the rendezvous, nothing else. It
-  runs only while the offline QR code is shown or an offline phone is connected.
+  runs while the app does, until the online way exists; then only while the offline QR code is
+  shown or an offline phone is connected.
 - It listens on the same port every time when that port is free, because a phone accepts a
   certificate for one address and port.
 - The certificate and its key are made on first use, are different on every computer, are readable
@@ -287,7 +289,8 @@ totals first, so a line starts and ends where the thumb was.
   nothing moves.
 - Settings are kept by the server only; both sides show them and either can change them.
 - When the real mouse moves, gungnir takes over its position instead of fighting it.
-- The person at the computer can always stop: a visible **Stop** and a global shortcut.
+- The person at the computer can always stop: a visible **Stop**, and a global shortcut
+  (Ctrl+Alt+G) that pauses and resumes.
 - Coordinates are display pixels in the model; only `InputDriver` converts to the system's units
   (scaling differs per system and display).
 - macOS needs the Accessibility and Screen Recording permissions; the app explains both before
