@@ -1,0 +1,11 @@
+{
+  "name": "@gungnir/motion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Motion filter, gestures and pointer model, pure.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

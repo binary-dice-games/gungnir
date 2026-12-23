@@ -31,10 +31,10 @@ over a direct path, video, both buttons, drag, zoom, clutch, aiming with simulat
 on a lost phone. `koffi` works in Electron on Linux. The Windows driver was run in Node under Wine
 only: positions exact; buttons not verified there. It uses `mouse_event` because `SendInput` hung in
 that Wine. Electron on Linux also ignores the request to leave the pointer out of the video. Chrome
-has `DeviceMotionEvent.requestPermission` too, so the question is not only for iPhones. Still to
-record here the measurements, the chosen *(tune)* values, and the answers to
-DESIGN section 11, and update DESIGN with them. **Stop and review with the user:** steps 2 to 11
-assume that aiming and zoom feel right.
+has `DeviceMotionEvent.requestPermission` too, so the question is not only for iPhones. The user
+tried it on Windows with an Android phone: works as expected; aiming, latency and clicking are fine
+with the default values (no measurements were sent). Asked for: the outline, moved from step 9 to
+step 7, and aim while touching, added to steps 3 and 6.
 
 ## 2. Session and messages
 
@@ -47,11 +47,11 @@ refused, link round trip, version mismatch names the side to update, code indepe
 
 ## 3. Motion model
 
-**Goal:** all movement as pure functions (DESIGN 4.2, 4.3, 5).
+**Goal:** all movement as pure functions (DESIGN 4.2, 4.4, 5).
 **Deliverables:** `packages/motion/`: `AimFilter`, `Gestures`, `PointerModel`.
 **Tests:** `aim_filter` (a still, noisy, biased sensor gives no travel; both landscape rotations;
 irregular sample times), `gestures` (every row of the table in 4.2, touches that leave their
-control, double tap on zoom, cancelled touches, mirrored layout), `pointer_model` (cursor inside
+control, double tap on zoom, cancelled touches, aim while touching), `pointer_model` (cursor inside
 area inside display for random input; no jump on lift; edge scrolling; zoom keeps the cursor's
 place; every corner of the display reachable; lost and reordered motion packets end in the same
 place).
@@ -81,8 +81,8 @@ the expected rectangle at several areas and zooms; no new key frame or size on z
 **Goal:** the phone side (DESIGN 4).
 **Deliverables:** `phone/`: join from the link, **Start** (motion access, full screen, wake lock),
 the layout with safe areas and mirroring, view and cursor marker, connection state, texts for
-portrait, refused motion access, no direct path and version mismatch; settings for hand and touch
-style.
+portrait, refused motion access, no direct path and version mismatch; settings for hand, touch
+style and aim while touching.
 **Tests:** `phone_page` (e2e, Chrome with touch and simulated motion against a test server: the
 messages sent for each gesture; portrait sends nothing; hiding the page releases the button; each
 error text; accessibility).
@@ -94,12 +94,13 @@ needs nothing published.
 **Deliverables:** in `server-app/`: the QR window, the choice of network address, `LocalServer`
 with its certificate, **Allow** with the safety code, tray, **Stop** and its global shortcut,
 reconnection, button release on silence, macOS permission screens; the QR window kept out of
-captures.
+captures; `Outline`.
 **Tests:** `qr_code` (the drawn code decodes to the link, also at the smallest window size),
 `local_server` (serves only its files and the rendezvous; other paths, methods and large bodies
 refused; key readable only by the user; same certificate and port after a restart), `pairing`
 (no input or video before **Allow**; a second phone refused; reconnect without a question; a new
-token after **Stop**; release after silence), `connect` (e2e: Chrome opens the decoded link and
+token after **Stop**), `control` (release after silence, the real mouse), `outline` (where the border
+goes), `connect` (e2e: Chrome opens the decoded link and
 moves the fake driver's cursor and draws). By hand: scanning with the iPhone and Android cameras,
 the certificate warning, no internet at all.
 
@@ -113,13 +114,12 @@ GitHub Pages in the repository's settings.
 offline code when the tracker is down), `site_build`. By hand: round trip time online against
 offline, recorded here.
 
-## 9. Outline and settings
+## 9. Settings
 
-**Goal:** see the area on the computer, and keep choices.
-**Deliverables:** `Outline`; settings for the outline, aim speed, smoothing, display and shortcut,
-kept between runs.
-**Tests:** `settings` (invalid stored values fall back), `outline` (e2e: follows the area, lets
-clicks through).
+**Goal:** keep choices.
+**Deliverables:** settings on the computer for the outline, aim speed, smoothing and display, kept
+between runs.
+**Tests:** `settings` (invalid stored values fall back).
 
 ## 10. Real use
 

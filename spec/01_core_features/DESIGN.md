@@ -1,6 +1,7 @@
 # 01_core_features - a phone as a precise air mouse
 
-Numbers marked *(tune)* are starting values for the prototype (section 10).
+Numbers marked *(tune)* are defaults the user tried in the prototype and found right on Windows with
+an Android phone (section 10); they are settings or constants that may still change.
 
 ## 1. Purpose and scope
 
@@ -79,6 +80,10 @@ pen pressure, sound, use away from the computer's local network.
 | Down | Held | Ignored | Drags, i.e. draws |
 | Up | Held | Ignored | - |
 
+- **Aim while touching** is a setting, off by default: rotation then moves cursor and area also
+  while the thumb is on the view or a button is held, so a line can cross the whole screen. The
+  thumb is then no clutch; the display's edges take its place, because movement against them is
+  dropped.
 - **The thumb is the clutch.** Resting it on the view freezes the area. To re-centre the wrist:
   touch, turn back, lift. No extra button is needed.
 - **The thumb works as on a touchpad**: the cursor moves by the thumb's travel
@@ -92,7 +97,14 @@ pen pressure, sound, use away from the computer's local network.
 - Pressing a button jolts the phone. A press while aiming undoes the rotation of the last 80 ms
   *(tune)* before it freezes the area.
 
-### 4.3 Zoom
+### 4.3 The outline on the computer
+
+While a phone is connected, a coloured border on the display shows the area. It lets clicks
+through, stays above other windows and can be turned off. Windows (10 version 2004 or newer) and
+macOS leave it out of every capture, so neither the phone nor people in a call see it. Elsewhere it
+is drawn just outside the area, so the phone does not see it; at the display's edges it is then cut.
+
+### 4.4 Zoom
 
 The zoom column is a relative slider: the thumb goes down anywhere in it, up zooms in, down zooms
 out.
@@ -116,7 +128,7 @@ thumb is one centimetre on the monitor. More zoom is finer than a hand at the mo
  Phone browser (page: section 6)               Computer (Electron app)
 ┌───────────────────────────────┐            ┌──────────────────────────────────┐
 │ sensors -> AimFilter ─┐       │   fast     │ session window                   │
-│ touches -> Gestures ──┴─ Input├───────────►│   Input ──► main: Pointer model  │
+│ touches -> Gestures ──┴─ Input├───────────►│   Input ──► main: Control        │
 │                               │  reliable  │              │        │          │
 │ zoom, buttons ────────────────┼───────────►│              ▼        ▼          │
 │                               │   video    │         InputDriver  area, cursor│
@@ -140,10 +152,12 @@ Planned modules:
 | `AimFilter` | Rotation speed to smoothed travel: bias removal, dead zone, One Euro filter. Pure; takes sample times |
 | `Gestures` | Touches to thumb travel, zoom and buttons (section 4). Pure state machine |
 | `PointerModel` | Travel to cursor and area. The cursor is always inside the area, the area inside the display. Pure |
+| `Control` | Main process: applies the allowed phone's messages to `PointerModel`, moves the cursor, releases buttons on silence, yields to the real mouse. Knows nothing of Electron |
+| `Pairing` | Main process: which phone is waiting, allowed or refused (section 6.1). Pure state machine |
 | `InputDriver` | Moves the cursor and presses buttons; one implementation per system and a fake for tests |
 | `AreaStream` | Capture, crop and encode |
 | `LocalServer` | Offline connections: serves the phone page and carries the connection messages over HTTPS (section 6.3) |
-| `Outline` | Click-through window that shows the area's border on the display, left out of the capture where the system can (Windows, macOS) |
+| `Outline` | The border of section 4.3: one transparent window over the whole display, in which the border moves (moving a window lags and flickers) |
 
 ## 6. Connection
 
@@ -230,6 +244,8 @@ Messages, all validated by the server:
 | reliable | button | Which, down or up, and the totals at that moment |
 | reliable | zoom | The level |
 | reliable | view | The view's size and pixel ratio, from which the area's shape follows |
+| reliable | set | One setting changed on the phone; only those that concern the phone |
+| reliable, to phone | allow, cfg, paused | The phone is allowed; the settings; input is paused |
 | fast, to phone | state | Cursor and area, zoom |
 
 Totals instead of differences make a lost motion packet harmless. A button message applies its
@@ -245,7 +261,7 @@ totals first, so a line starts and ends where the thumb was.
   phone (typing), no question at all (anyone who sees the code, also in a shared screen, could
   take the mouse).
 - **`InputDriver` calls the system's own functions through `koffi`** (MIT, prebuilt for the three
-  systems): `SendInput` on Windows, `CGEvent` on macOS, XTest on Linux X11. Rejected: robotjs and
+  systems): `mouse_event` on Windows, `CGEvent` on macOS, XTest on Linux X11. Rejected: robotjs and
   the nut.js forks, whole automation libraries for the three calls needed. The prototype
   confirms it inside Electron.
 - **Two ways to connect.** Offline use must work, which GitHub Pages and trackers cannot give.
@@ -267,7 +283,10 @@ totals first, so a line starts and ends where the thumb was.
 
 - No input is applied and no video sent before the phone is confirmed.
 - The server releases every button when the phone disconnects, hides its page, or sends nothing
-  for 500 ms *(tune)*; while a button is held the phone sends motion even when nothing moves.
+  for 500 ms *(tune)*; the phone sends motion every 100 ms even when
+  nothing moves.
+- Settings are kept by the server only; both sides show them and either can change them.
+- When the real mouse moves, gungnir takes over its position instead of fighting it.
 - The person at the computer can always stop: a visible **Stop** and a global shortcut.
 - Coordinates are display pixels in the model; only `InputDriver` converts to the system's units
   (scaling differs per system and display).
@@ -284,22 +303,17 @@ totals first, so a line starts and ends where the thumb was.
   and a page of different protocol versions must refuse each other with a message that says which
   to update.
 
-## 10. Prototype first
+## 10. Prototype
 
-Step 1 of the plan (`spec/01_core_features/PLAN.md`), to answer what reading cannot:
-
-1. Round trip time and the chosen path, on Android and iPhone, against a ping. The prototype
-   connects offline only; the online way is measured when the page is published.
-2. Time from screen change to phone, at 30 and 60 frames per second.
-3. Whether aim, clutch, press rewind and zoom feel right, and the *(tune)* values.
-4. Touchpad style against direct touch, by tracing the same shapes with each and with a mouse.
-5. On iPhone and Android with the self-signed certificate accepted: motion access, the
-   rendezvous requests, and WebRTC with no internet at all.
+`spikes/feel`, tried by the user on Windows with an Android phone: aiming, latency, clicking and zoom
+work as expected with the default values, connected offline with the self-signed certificate. The
+user asked for the outline (4.3) and aim while touching (4.2). Still to be checked: iPhone, macOS,
+and a network without internet.
 
 ## 11. Open questions
 
-1. The video contains the system's cursor, one video delay late, and Chrome (and Electron on Linux) ignores the request
-   to leave it out (inksplat `spec/06_static_presenter/DESIGN.md`). The phone can draw its own
-   immediate marker, but then two are visible. Does a capture path without the cursor exist?
-2. Should the crop have a margin, so the phone can move the view before new video arrives? It
-   needs each frame matched to its area.
+1. The video contains the system's cursor, one video delay late, and Chrome (and Electron on Linux)
+   ignores the request to leave it out (inksplat `spec/06_static_presenter/DESIGN.md`). The phone
+   draws its own immediate marker as well. Does a capture path without the cursor exist?
+2. Should the crop have a margin, so the phone can move the view before new video arrives? It needs
+   each frame matched to its area. The prototype's latency did not ask for it.

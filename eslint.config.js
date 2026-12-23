@@ -4,7 +4,14 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['node_modules/', 'build/', '**/dist/', '**/release/', 'spikes/'],
+    ignores: [
+      'node_modules/',
+      'build/',
+      '**/dist/',
+      '**/release/',
+      'spikes/',
+      'packages/collab-session/collab-session.js',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

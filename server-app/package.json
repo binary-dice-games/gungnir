@@ -1,0 +1,22 @@
+{
+  "name": "gungnir-server",
+  "productName": "gungnir",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lets a phone move this computer's mouse and see the area around it.",
+  "author": "Binary Dice Games",
+  "license": "MIT",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron ."
+  },
+  "dependencies": {
+    "koffi": "3.5.1"
+  },
+  "devDependencies": {
+    "electron": "44.9.3",
+    "qrcode-generator": "2.0.4",
+    "selfsigned": "5.5.0"
+  }
+}

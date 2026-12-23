@@ -1,3 +1,5 @@
-# One line per test file, unit tests first:
-#   gungnir_add_test(<name> tests/unit/<file>.test.ts)
-#   gungnir_add_test(<name> tests/e2e/<file>.test.ts PROJECT e2e)
+gungnir_add_test(session tests/unit/session.test.ts)
+gungnir_add_test(protocol tests/unit/protocol.test.ts)
+gungnir_add_test(aim_filter tests/unit/aim-filter.test.ts)
+gungnir_add_test(gestures tests/unit/gestures.test.ts)
+gungnir_add_test(pointer_model tests/unit/pointer-model.test.ts)

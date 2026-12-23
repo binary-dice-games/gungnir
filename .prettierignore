@@ -10,3 +10,4 @@ docs/
 .claude/
 .github/
 spikes/
+packages/collab-session/collab-session.js
