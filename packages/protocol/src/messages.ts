@@ -3,6 +3,7 @@
  * @file The messages between phone and server (spec/01_core_features/DESIGN.md section 6.4). What
  * the phone sends is never trusted: the server takes only what `cleanInput` returns.
  */
+import type { ContactState, FingerState, PenState } from '@gungnir/motion';
 import { PHONE_SETTINGS, cleanSettings } from './settings';
 import type { Settings } from './settings';
 
@@ -28,6 +29,8 @@ export type Input =
   | ({ k: 'start' } & Totals)
   | ({ k: 'motion' } & Totals)
   | ({ k: 'button'; b: 0 | 1; d: boolean } & Totals)
+  /** Everything that touches the view now, in touch mode; `s` counts with those of the totals. */
+  | ({ k: 'touch'; s: number } & ContactState)
   | { k: 'zoom'; z: number }
   | { k: 'view'; w: number; h: number; ratio: number }
   | { k: 'set'; change: Partial<Settings> }
@@ -35,7 +38,8 @@ export type Input =
 
 export type Output =
   | { k: 'allow'; zoom: number }
-  | { k: 'cfg'; cfg: Settings }
+  /** `limits`: what does not work on this computer in touch mode. */
+  | { k: 'cfg'; cfg: Settings; limits: string | null }
   | { k: 'paused'; on: boolean }
   /** The cursor's place in the area, 0 to 1. */
   | { k: 'state'; x: number; y: number }
@@ -57,6 +61,34 @@ function totals(m: Record<string, unknown>): Totals | null {
   return within(px, 0, 1) && within(py, 0, 1) ? { ...out, px, py } : out;
 }
 
+const MAX_FINGERS = 10;
+const MAX_PATH = 64;
+
+function finger(raw: unknown): FingerState | null {
+  const { i, x, y, p } = (raw ?? {}) as Record<string, unknown>;
+  return Number.isInteger(i) && within(i, 0, 65535) && [x, y, p].every((v) => within(v, 0, 1))
+    ? ({ i, x, y, p } as FingerState)
+    : null;
+}
+
+function pen(raw: unknown): PenState | null {
+  const { x, y, p, tx, ty, d, b, e } = (raw ?? {}) as Record<string, unknown>;
+  return [x, y, p].every((v) => within(v, 0, 1)) &&
+    [tx, ty].every((v) => within(v, -90, 90)) &&
+    [d, b, e].every((v) => typeof v === 'boolean')
+    ? ({ x, y, p, tx, ty, d, b, e } as PenState)
+    : null;
+}
+
+/** The items of a list cleaned one by one, or null when one is wrong or there are too many. */
+function list<T>(raw: unknown, max: number, clean: (v: unknown) => T | null): T[] | null {
+  if (!Array.isArray(raw) || raw.length > max) {
+    return null;
+  }
+  const out = raw.map(clean);
+  return out.includes(null) ? null : (out as T[]);
+}
+
 /** A message of the phone with only its known fields, or null when it is not a valid one. */
 export function cleanInput(raw: unknown): Input | null {
   if (typeof raw !== 'object' || raw === null) {
@@ -73,6 +105,16 @@ export function cleanInput(raw: unknown): Input | null {
       const t = totals(m);
       return t && (m.b === 0 || m.b === 1) && typeof m.d === 'boolean'
         ? { k: 'button', b: m.b, d: m.d, ...t }
+        : null;
+    }
+    case 'touch': {
+      const f = list(m.f, MAX_FINGERS, finger);
+      const n = list(m.n, MAX_PATH, pen);
+      return f &&
+        n &&
+        new Set(f.map((x) => x.i)).size === f.length &&
+        within(m.s, 0, Number.MAX_SAFE_INTEGER)
+        ? { k: 'touch', s: m.s, f, n }
         : null;
     }
     case 'zoom':

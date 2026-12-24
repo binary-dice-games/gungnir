@@ -158,6 +158,19 @@ unsigned builds are for testing.
 macOS installers and the release workflow never ran. Windows is x64 only, macOS has one installer per
 processor: npm installs `koffi` for one processor at a time. No automatic updates.
 
+## 12. Tablets, touch and pen
+
+**Goal:** the phone or tablet as the computer's touch screen and pen (DESIGN 4.5).
+**Deliverables:** `Contacts`, the `touch` message, `TouchDriver` for the three systems, the switch and
+the tablet layout on the page.
+**Tests:** `contacts`, `touch_drivers` (structures and events byte by byte), `control` (places, late
+messages, everything that lifts), `phone_page` (fingers, pen, moving the area, tablet layout),
+`real_touch` (the system's real input; only with `GUNGNIR_REAL_INPUT`, which CI sets). By hand:
+`docs/manual-testing.md` 19 to 25.
+**Result:** done except by hand. On CI's machines real Windows delivered two fingers and a pen with
+pressure and tilt to a page, and Linux took the virtual devices for a touch screen and a tablet. After
+the pen, Windows ignores fingers for up to a second, which suits a resting hand. macOS code never ran.
+
 ## Completion Criteria
 
 - On Windows, macOS and Linux X11, with an iPhone and an Android phone, a person goes from

@@ -50,10 +50,20 @@ export async function safetyCode(a: string, b: string): Promise<string> {
   return `${digits.slice(0, 3)} ${digits.slice(3)}`;
 }
 
-/** What to call a phone in a question, from its user agent. A hint only. */
-export function deviceName(userAgent: string): string {
+/**
+ * What to call a phone or tablet in a question, from its user agent and whether it has a touch
+ * screen. A hint only. Its own results stay as they are, so the computer can clean a name with it.
+ */
+export function deviceName(userAgent: string, touch = false): string {
   if (/iPhone/.test(userAgent)) {
     return 'iPhone';
   }
-  return /iPad/.test(userAgent) ? 'iPad' : /Android/.test(userAgent) ? 'Android phone' : 'device';
+  // Tablets like to say that they are computers.
+  if (/iPad/.test(userAgent) || (touch && /Macintosh/.test(userAgent))) {
+    return 'iPad';
+  }
+  if (/Android/.test(userAgent)) {
+    return /Mobile|phone/.test(userAgent) ? 'Android phone' : 'Android tablet';
+  }
+  return touch && /Linux/.test(userAgent) ? 'Android tablet' : 'device';
 }

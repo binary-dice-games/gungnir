@@ -15,6 +15,15 @@ type Field =
   | { key: keyof Settings; text: string; kind: 'range'; min: number; max: number; step: number };
 
 const FIELDS: Field[] = [
+  {
+    key: 'inputMode',
+    text: 'The phone or tablet works as',
+    kind: 'choice',
+    choices: [
+      ['mouse', 'a mouse'],
+      ['touch', 'touch screen and pen'],
+    ],
+  },
   { key: 'outline', text: 'Show the area on this screen', kind: 'switch' },
   { key: 'aimWhileTouching', text: 'Aim also while touching the phone', kind: 'switch' },
   {
@@ -152,9 +161,11 @@ function show(s: ControlState): void {
       ? `Waiting for the ${phone.name} to come back.`
       : s.paused
         ? `Paused. The ${phone.name} does not move the mouse.`
-        : `The ${phone.name} controls the mouse.${rtt}`;
+        : `The ${phone.name} ${s.settings.inputMode === 'touch' ? 'touches and draws' : 'controls the mouse'}.${rtt}`;
     $('pause').textContent = s.paused ? 'Resume' : 'Pause';
   }
+  $('limits').hidden = s.touchLimits === null;
+  $('limits').textContent = s.touchLimits;
   $('error').hidden = s.error === null;
   $('error').textContent = s.error;
   $('fingerprint').textContent = s.fingerprint;

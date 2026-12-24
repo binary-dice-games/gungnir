@@ -1,7 +1,7 @@
 # gungnir
 
-gungnir turns your phone into a precise air mouse for drawing on your
-computer's screen. A server runs on the computer (Windows, Linux or macOS); the
+gungnir turns your phone or tablet into a precise air mouse, a touch screen or a
+pressure-sensitive pen for drawing on your computer's screen. A server runs on the computer (Windows, Linux or macOS); the
 phone connects to it from the browser, with nothing to install.
 
 > **Status:** complete, but tried only by automated tests on
@@ -16,6 +16,8 @@ phone connects to it from the browser, with nothing to install.
   still and moves the cursor inside it. A setting keeps the gyroscope aiming meanwhile.
 - **Left thumb for the buttons and the zoom:** left and right click, and a slider
   that trades a larger area for more precision.
+- **Or touch and pen:** a switch makes the fingers and the pen on the phone or tablet those
+  of the computer, with pressure and tilt, also when the computer has neither.
 - **Nothing to type:** the server shows a QR code; scan it with the phone's camera
   and click **Allow** on the computer.
 - **The area is outlined** on the computer's screen.
@@ -50,7 +52,7 @@ See [docs/using-gungnir.md](docs/using-gungnir.md) for the phone's controls, set
 |------|----------|
 | `server-app/` | The Electron app on the computer |
 | `phone/` | The phone's page |
-| `packages/motion/` | Aim filter, gestures, cursor and area; pure functions |
+| `packages/motion/` | Aim filter, gestures, contacts, cursor and area; pure functions |
 | `packages/protocol/` | Messages, settings and the link |
 | `packages/collab-session/` | WebRTC session, copied from inksplat |
 | `scripts/` | Build of the public site |

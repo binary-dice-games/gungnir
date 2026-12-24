@@ -3,7 +3,7 @@
   "productName": "gungnir",
   "version": "0.1.0",
   "private": true,
-  "description": "Lets a phone move this computer's mouse and see the area around it.",
+  "description": "Lets a phone or tablet be this computer's mouse, touch screen and pen, and see the area around it.",
   "author": "Binary Dice Games",
   "license": "MIT",
   "homepage": "https://github.com/binary-dice-games/gungnir",

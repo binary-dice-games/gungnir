@@ -87,6 +87,40 @@
         flex-direction: column;
         gap: 4px;
       }
+      #mode {
+        flex: 0 0 auto;
+        flex-direction: column;
+        min-height: 64px;
+        font-size: 13px;
+        overflow: hidden;
+      }
+      #mode span {
+        flex: 1;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #mode span.on {
+        background: #1f6fc4;
+        color: #fff;
+      }
+      #move {
+        flex: 1;
+        text-align: center;
+      }
+      /* Tablets: held at the sides, thumbs reach the lower half only, and only so far inwards. */
+      @media (min-width: 800px) and (min-height: 540px) {
+        #strip {
+          width: 190px;
+          align-items: flex-end;
+          padding-bottom: 8vh;
+        }
+        #zoom,
+        #buttons {
+          height: min(440px, 62vh);
+        }
+      }
       #right {
         flex: 1;
       }
@@ -217,6 +251,11 @@
             <span id="zoom-text">1.0x</span>
           </div>
           <div id="buttons">
+            <div class="button" id="mode" role="switch" aria-label="Touch and pen">
+              <span id="mode-mouse">Mouse</span>
+              <span id="mode-touch">Touch, pen</span>
+            </div>
+            <div class="button" id="move" hidden>Move the area</div>
             <div class="button" id="right">Right</div>
             <div class="button" id="left">Left</div>
           </div>
@@ -236,6 +275,13 @@
       </section>
 
       <section class="cover" id="settings" hidden>
+        <label
+          >Works as
+          <select id="set-inputMode">
+            <option value="mouse">a mouse</option>
+            <option value="touch">touch screen and pen</option>
+          </select></label
+        >
         <label>Aim also while touching <input type="checkbox" id="set-aimWhileTouching" /></label>
         <label
           >The thumb works like
@@ -250,11 +296,11 @@
         <button id="close">Done</button>
       </section>
 
-      <section class="cover" id="turn" hidden><p>Turn the phone sideways.</p></section>
+      <section class="cover" id="turn" hidden><p>Turn it sideways.</p></section>
 
       <section class="cover" id="start">
         <button id="go">Start</button>
-        <p>Turn the phone sideways and hold it with both hands.</p>
+        <p>Turn it sideways and hold it with both hands, or put a tablet on the table to draw.</p>
       </section>
     </main>
     <script src="phone.js"></script>

@@ -94,7 +94,7 @@ export class Connection {
       token: this.token,
       peerId: phoneId(),
       protocol: PROTOCOL,
-      me: { name: deviceName(navigator.userAgent) },
+      me: { name: deviceName(navigator.userAgent, navigator.maxTouchPoints > 1) },
       rendezvous: [online ? { kind: 'torrent', urls: this.trackers } : new LocalGuest(post)],
       iceServers: [],
       reconnectMs: 24 * 3600 * 1000,

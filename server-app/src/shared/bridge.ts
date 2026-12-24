@@ -45,6 +45,8 @@ export interface ControlState {
   asking: { name: string; code: string } | null;
   phone: { name: string; connected: boolean } | null;
   paused: boolean;
+  /** What does not work in touch mode here. */
+  touchLimits: string | null;
   rtt: number | null;
   error: string | null;
   settings: Settings;

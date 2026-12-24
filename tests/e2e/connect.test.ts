@@ -15,7 +15,6 @@ describe.skipIf(!canRunApp)('connecting a phone', () => {
   beforeAll(async () => {
     [app, browser] = await Promise.all([TestApp.launch(), launchChrome()]);
     link = await app.link();
-    phone = await TestPhone.open(browser, link);
   });
   afterAll(async () => {
     await browser?.close();
@@ -68,6 +67,8 @@ describe.skipIf(!canRunApp)('connecting a phone', () => {
 
   it('gives an unallowed phone nothing, and asks with the same code on both sides', async () => {
     const control = await app.page('control');
+    // Only now: the page connects by itself, and the question takes the place of the code.
+    phone = await TestPhone.open(browser, link);
     await phone.page.locator('#go').click();
     await control.locator('#asking').waitFor();
     const code = await control.locator('#safety').textContent();

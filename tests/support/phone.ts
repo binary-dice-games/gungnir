@@ -101,6 +101,25 @@ export class TestPhone {
     });
   }
 
+  /** A pen above (`force` 0) or on the screen; `tilt` in degrees to the right. */
+  async pen(
+    type: 'mouseMoved' | 'mousePressed' | 'mouseReleased',
+    at: { x: number; y: number },
+    force = 0,
+    tilt = 0,
+  ): Promise<void> {
+    await this.cdp.send('Input.dispatchMouseEvent', {
+      type,
+      ...at,
+      pointerType: 'pen',
+      button: type === 'mouseMoved' && force === 0 ? 'none' : 'left',
+      buttons: force > 0 ? 1 : 0,
+      force,
+      tiltX: tilt,
+      clickCount: type === 'mouseMoved' ? 0 : 1,
+    });
+  }
+
   private dispatch(type: 'touchStart' | 'touchMove'): Promise<unknown> {
     return this.cdp.send('Input.dispatchTouchEvent', {
       type,

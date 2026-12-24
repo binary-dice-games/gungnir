@@ -1,6 +1,24 @@
 // MIT License © 2026 Binary Dice Games
 import type { Point } from '@gungnir/motion';
 import type { InputDriver } from './driver';
+import type { FingerAt, PenAt, TouchDriver } from './touch';
+
+/** For tests: remembers every state it was given. */
+export class FakeTouch implements TouchDriver {
+  readonly name = 'fake';
+  readonly limits = null;
+  readonly log: { fingers: FingerAt[]; pen: PenAt | null }[] = [];
+
+  update(fingers: readonly FingerAt[], pen: PenAt | null): void {
+    this.log.push({ fingers: fingers.map((f) => ({ ...f })), pen: pen && { ...pen } });
+  }
+
+  refresh(): void {}
+
+  close(): void {
+    this.update([], null);
+  }
+}
 
 /** For tests: remembers what it was told, and touches nothing. */
 export class FakeDriver implements InputDriver {

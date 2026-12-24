@@ -1,13 +1,21 @@
 // MIT License © 2026 Binary Dice Games
 import koffi from 'koffi';
+import type { Area } from '@gungnir/motion';
 import { DriverError } from './driver';
 import type { InputDriver } from './driver';
+
+export interface X11Driver extends InputDriver {
+  /** The buttons held now: bit 0 the left one, bit 1 the right one. */
+  buttons(): number;
+  /** The whole desktop, over all displays. */
+  desktop(): Area;
+}
 
 /**
  * Linux X11, through XTest. Units are pixels of the X screen.
  * @throws {DriverError} when there is no X display (`no-display`)
  */
-export function x11Driver(): InputDriver & { buttons(): number } {
+export function x11Driver(): X11Driver {
   const x11 = koffi.load('libX11.so.6');
   const xtst = koffi.load('libXtst.so.6');
   const openDisplay = x11.func('void *XOpenDisplay(const char *name)');
@@ -16,6 +24,10 @@ export function x11Driver(): InputDriver & { buttons(): number } {
   const queryPointer = x11.func(
     'int XQueryPointer(void *display, ulong window, _Out_ ulong *root, _Out_ ulong *child, ' +
       '_Out_ int *rootX, _Out_ int *rootY, _Out_ int *x, _Out_ int *y, _Out_ uint *mask)',
+  );
+  const getGeometry = x11.func(
+    'int XGetGeometry(void *display, ulong drawable, _Out_ ulong *root, _Out_ int *x, ' +
+      '_Out_ int *y, _Out_ uint *width, _Out_ uint *height, _Out_ uint *border, _Out_ uint *depth)',
   );
   const fakeMotion = xtst.func(
     'int XTestFakeMotionEvent(void *display, int screen, int x, int y, ulong delay)',
@@ -39,7 +51,13 @@ export function x11Driver(): InputDriver & { buttons(): number } {
       const { x, y } = query();
       return { x, y };
     },
-    /** The buttons held now: bit 0 the left one, bit 1 the right one. */
+    desktop() {
+      const [r, x, y, width, height, border, depth] = [[0], [0], [0], [0], [0], [0], [0]] as [
+        number,
+      ][];
+      getGeometry(display, root, r, x, y, width, height, border, depth);
+      return { x: 0, y: 0, width: width![0], height: height![0] };
+    },
     buttons() {
       const { mask } = query();
       return ((mask >> 8) & 1) | (((mask >> 10) & 1) << 1);
