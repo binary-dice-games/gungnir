@@ -36,3 +36,18 @@ if(NOT EXISTS "${_gungnir_installed}"
     message(FATAL_ERROR "gungnir: npm ${_gungnir_npm_install} failed (${_gungnir_npm_result}):\n${_gungnir_npm_output}")
   endif()
 endif()
+
+# Electron downloads itself on first use, and tests that run in parallel must not do that at the
+# same time: download it now. Without internet only the tests that start the app fail.
+set(_gungnir_electron "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/electron")
+if(GUNGNIR_BUILD_TESTS AND NOT EXISTS "${_gungnir_electron}/path.txt")
+  message(STATUS "gungnir: downloading Electron")
+  execute_process(
+    COMMAND "${GUNGNIR_NODE}" "${_gungnir_electron}/install.js"
+    RESULT_VARIABLE _gungnir_electron_result
+    OUTPUT_VARIABLE _gungnir_electron_output
+    ERROR_VARIABLE _gungnir_electron_output)
+  if(NOT _gungnir_electron_result EQUAL 0)
+    message(WARNING "gungnir: Electron was not downloaded:\n${_gungnir_electron_output}")
+  endif()
+endif()
