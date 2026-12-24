@@ -2,17 +2,16 @@
 /** @file What the phone's touches and turns do on the computer, and the video that comes back. */
 import type { Browser } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Area } from '@gungnir/motion';
+import type { Area, Size } from '@gungnir/motion';
 import { TestApp, canRunApp, eventually } from '../support/gungnir-app';
 import { TestPhone, launchChrome } from '../support/phone';
-
-const SCREEN = { width: 1280, height: 800 };
 
 describe.skipIf(!canRunApp)('the phone page', () => {
   let app: TestApp;
   let browser: Browser;
   let phone: TestPhone;
   let width: number;
+  let screenSize: Size;
 
   beforeAll(async () => {
     [app, browser] = await Promise.all([TestApp.launch(), launchChrome()]);
@@ -20,7 +19,7 @@ describe.skipIf(!canRunApp)('the phone page', () => {
     await phone.page.locator('#go').click();
     await (await app.page('control')).locator('#allow').click();
     // A picture on the whole screen whose colours tell the place.
-    await app.electron.evaluate(async ({ BrowserWindow, screen }) => {
+    screenSize = await app.electron.evaluate(async ({ BrowserWindow, screen }) => {
       const picture = new BrowserWindow({
         ...screen.getPrimaryDisplay().bounds,
         frame: false,
@@ -30,6 +29,7 @@ describe.skipIf(!canRunApp)('the phone page', () => {
         '<body style="margin:0;height:100vh;background:linear-gradient(#0000,#0f0),' +
         'linear-gradient(90deg,#000,#f00);background-blend-mode:screen">';
       await picture.loadURL(`data:text/html,${encodeURIComponent(html)}`);
+      return screen.getPrimaryDisplay().bounds;
     });
     await eventually(
       () => phone.videoWidth(),
@@ -73,8 +73,8 @@ describe.skipIf(!canRunApp)('the phone page', () => {
       async () => {
         const [a, colors] = await Promise.all([app.area(), phone.colors(places)]);
         return colors.map(([r, g], i) => [
-          Math.round(r! - (255 * (a.x + places[i]![0] * a.width)) / SCREEN.width),
-          Math.round(g! - (255 * (a.y + places[i]![1] * a.height)) / SCREEN.height),
+          Math.round(r! - (255 * (a.x + places[i]![0] * a.width)) / screenSize.width),
+          Math.round(g! - (255 * (a.y + places[i]![1] * a.height)) / screenSize.height),
         ]);
       },
       (errors) => errors.flat().every((e) => Math.abs(e) < 12),
@@ -210,6 +210,138 @@ describe.skipIf(!canRunApp)('the phone page', () => {
     expect((await phone.point('zoom')).x).toBeGreaterThan((await phone.point('left')).x);
     expect((await phone.point('left')).x).toBeGreaterThan((await phone.point('view')).x);
     await setting('mirror', false);
+  });
+
+  describe('in touch mode', () => {
+    /** On the computer, where a place of the view is. */
+    const onScreen = async (x: number, y: number): Promise<{ x: number; y: number }> => {
+      const a = await app.area();
+      return { x: a.x + x * a.width, y: a.y + y * a.height };
+    };
+    const near = (a: { x: number; y: number }, b: { x: number; y: number }): void => {
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(4);
+    };
+    const mode = async (name: 'mouse' | 'touch'): Promise<void> => {
+      await phone.down(5, await phone.point('mode'));
+      await phone.up(5);
+      await phone.page.locator(name === 'touch' ? '#move' : '#left').waitFor();
+    };
+
+    it('is chosen with the button, which the settings follow', async () => {
+      await mode('touch');
+      expect(await phone.page.locator('#left').isVisible()).toBe(false);
+      expect(await phone.page.locator('#marker').isVisible()).toBe(false);
+      const control = await app.page('control');
+      expect(await control.locator('#set-inputMode').inputValue()).toBe('touch');
+    });
+
+    it('passes on several fingers, and not to the mouse', async () => {
+      const mouse = (await app.driver()).log.length;
+      const [a, b] = [await phone.point('view', 0.25, 0.5), await phone.point('view', 0.75, 0.5)];
+      await phone.down(1, a);
+      await phone.down(2, b);
+      const two = await eventually(
+        () => app.touch(),
+        (log) => log.at(-1)?.fingers.length === 2,
+        'two fingers',
+      );
+      near(two.at(-1)!.fingers[0]!, await onScreen(0.25, 0.5));
+      near(two.at(-1)!.fingers[1]!, await onScreen(0.75, 0.5));
+      const target = await phone.point('view', 0.6, 0.6);
+      await phone.move(2, target);
+      const place = await onScreen(0.6, 0.6);
+      await eventually(
+        () => app.touch(),
+        (log) => {
+          const f = log.at(-1)?.fingers[1];
+          return f !== undefined && Math.hypot(f.x - place.x, f.y - place.y) < 4;
+        },
+        'the movement',
+      );
+      await phone.up(1);
+      await phone.up(2);
+      await eventually(
+        () => app.touch(),
+        (log) => log.at(-1)?.fingers.length === 0,
+        'the lift',
+      );
+      expect((await app.driver()).log.length).toBe(mouse);
+    });
+
+    it('passes on the pen with pressure and tilt', async () => {
+      const from = await phone.point('view', 0.3, 0.3);
+      const to = await phone.point('view', 0.6, 0.6);
+      await phone.pen('mouseMoved', from);
+      await eventually(
+        () => app.touch(),
+        (log) => log.at(-1)?.pen?.contact === false,
+        'the pen above the screen',
+      );
+      await phone.pen('mousePressed', from, 0.25);
+      await phone.pen('mouseMoved', to, 0.75, 30);
+      const log = await eventually(
+        () => app.touch(),
+        (l) => (l.at(-1)?.pen?.pressure ?? 0) > 0.7,
+        'the pressure',
+      );
+      const pen = log.at(-1)!.pen!;
+      expect(pen).toMatchObject({ contact: true, tiltX: 30, eraser: false });
+      expect(pen.pressure).toBeCloseTo(0.75, 1);
+      near(pen, await onScreen(0.6, 0.6));
+      await phone.pen('mouseReleased', to);
+      await eventually(
+        () => app.touch(),
+        (l) => l.at(-1)?.pen?.contact !== true,
+        'the lift of the pen',
+      );
+    });
+
+    it('moves the area with "Move the area" and a finger, and touches nothing', async () => {
+      const before = await app.area();
+      await phone.down(1, await phone.point('move'));
+      const touches = (await app.touch()).length;
+      const start = await phone.point('view', 0.5, 0.5);
+      const step = await phone.point('view', 0.6, 0.5);
+      await phone.down(2, start);
+      await phone.move(2, step);
+      const after = await eventually(
+        () => app.area(),
+        (a) => Math.abs(a.x - before.x) > 5,
+        'the area to move',
+      );
+      expect(Math.abs(after.width - before.width)).toBeLessThan(0.01);
+      await phone.up(2);
+      await phone.up(1);
+      const since = (await app.touch()).slice(touches);
+      expect(since.every((t) => t.fingers.length === 0 && t.pen === null)).toBe(true);
+    });
+
+    it('lifts everything when the mouse comes back', async () => {
+      await phone.down(1, await phone.point('view'));
+      await eventually(
+        () => app.touch(),
+        (log) => log.at(-1)?.fingers.length === 1,
+        'the finger',
+      );
+      await mode('mouse');
+      expect((await app.touch()).at(-1)!.fingers).toEqual([]);
+      await phone.up(1);
+    });
+  });
+
+  it('has its controls in reach of the thumbs on a tablet', async () => {
+    const [width, height] = [1280, 800];
+    await phone.page.setViewportSize({ width, height });
+    for (const id of ['zoom', 'mode', 'left', 'right']) {
+      const b = (await phone.page.locator(`#${id}`).boundingBox())!;
+      expect(b.x + b.width, id).toBeLessThan(230);
+      expect(b.y, id).toBeGreaterThan(height / 4);
+      expect(b.y + b.height, id).toBeLessThan(height);
+      expect(Math.min(b.width, b.height), id).toBeGreaterThanOrEqual(44);
+    }
+    const view = (await phone.page.locator('#view').boundingBox())!;
+    expect(view.width).toBeGreaterThan(1000);
+    await phone.page.setViewportSize({ width: 844, height: 390 });
   });
 
   it('lets go and asks to be turned in portrait', async () => {

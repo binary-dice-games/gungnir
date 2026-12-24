@@ -30,6 +30,9 @@ The browser tests start the real app with a driver that moves nothing. On Linux 
 private X server; on Windows only when `CI` is set, since it captures the screen; on macOS they
 are skipped.
 
+`real_touch` tests the system's own touch and pen input and is skipped unless `GUNGNIR_REAL_INPUT` is
+set. CI sets it. On your computer it covers the screen and draws on it.
+
 ## Run
 
 `npm start` builds the app into `server-app/dist/` and starts it.

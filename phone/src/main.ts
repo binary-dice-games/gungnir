@@ -3,8 +3,8 @@
  * @file The phone page (spec/01_core_features/DESIGN.md section 4): sensors and touches to the
  * computer, video of the area back.
  */
-import { AimFilter, Gestures, toScreenAxes } from '@gungnir/motion';
-import type { Size } from '@gungnir/motion';
+import { AimFilter, Contacts, Gestures, toScreenAxes } from '@gungnir/motion';
+import type { PointerSample, Size } from '@gungnir/motion';
 import { DEFAULT_SETTINGS, PHONE_SETTINGS, tokenOf } from '@gungnir/protocol';
 import type { Output, Settings, Totals } from '@gungnir/protocol';
 import { Connection } from './connection';
@@ -38,6 +38,10 @@ let settings: Settings = DEFAULT_SETTINGS;
 let status: Status = { s: 'connecting' };
 let started = false;
 let paused = false;
+/** What does not work in touch mode on this computer; shown for a while. */
+let limits: string | null = null;
+let limitsShown = false;
+let limitsTimer: ReturnType<typeof setTimeout> | undefined;
 let motionAccess = 'not asked';
 let motionSamples = 0;
 let rtt = 0;
@@ -79,6 +83,21 @@ const gestures: Gestures = new Gestures(
   settings,
 );
 
+// In touch mode, fingers and pen on the view are those of the computer.
+const contacts = new Contacts();
+let flush: ReturnType<typeof setTimeout> | null = null;
+const touchMode = (): boolean => settings.inputMode === 'touch';
+
+/** Sends what touches the view. Presses and lifts must arrive; movement must be quick. */
+function sendContacts(sure: boolean): void {
+  if (flush !== null) {
+    clearTimeout(flush);
+    flush = null;
+  }
+  lastSent = performance.now();
+  connection?.send({ k: 'touch', s: ++sequence, ...contacts.take() }, !sure);
+}
+
 const now = (): number => performance.now() / 1000;
 const portrait = matchMedia('(orientation: portrait)');
 /** Whether the board is in use: on screen, the right way up, nothing over it. */
@@ -111,6 +130,69 @@ for (const [id, index] of [
     end: (time) => gestures.button(index, false, time),
   });
 }
+followTouch($('move'), {
+  start() {
+    contacts.clear();
+    sendContacts(true);
+    gestures.move(true);
+    $('move').classList.add('held');
+  },
+  end() {
+    gestures.move(false);
+    $('move').classList.remove('held');
+  },
+});
+followTouch($('mode'), {
+  start: () =>
+    connection?.send({ k: 'set', change: { inputMode: touchMode() ? 'mouse' : 'touch' } }),
+  end: () => {},
+});
+const sampleOf = (e: PointerEvent): PointerSample => {
+  const r = $('view').getBoundingClientRect();
+  return {
+    id: e.pointerId,
+    pen: e.pointerType === 'pen',
+    x: (e.clientX - r.left) / r.width,
+    y: (e.clientY - r.top) / r.height,
+    pressure: e.pressure,
+    tiltX: e.tiltX,
+    tiltY: e.tiltY,
+    buttons: e.buttons,
+  };
+};
+/** Pointers on the view that count: in touch mode, while the area is not being moved. */
+function onPointer(types: string[], handle: (e: PointerEvent) => void): void {
+  for (const type of types) {
+    $('view').addEventListener(type, (event) => {
+      const e = event as PointerEvent;
+      const onButton = e.target instanceof Element && e.target.closest('button') !== null;
+      if (touchMode() && inUse() && !gestures.moving && !onButton && e.pointerType !== 'mouse') {
+        handle(e);
+      }
+    });
+  }
+}
+onPointer(['pointerdown'], (e) => {
+  contacts.down(sampleOf(e));
+  sendContacts(true);
+});
+// Raw updates do not wait for the next picture of the screen.
+onPointer(['onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove'], (e) => {
+  const path = e.getCoalescedEvents?.() ?? [];
+  (path.length > 0 ? path : [e]).forEach((x) => contacts.move(sampleOf(x)));
+  // The other fingers' events follow at once: one message for all.
+  flush ??= setTimeout(() => sendContacts(false), 0);
+});
+onPointer(['pointerup'], (e) => {
+  contacts.up(sampleOf(e));
+  sendContacts(true);
+});
+onPointer(['pointercancel', 'pointerleave'], (e) => {
+  contacts.leave(sampleOf(e));
+  sendContacts(true);
+});
+// A pen's side button asks for a menu.
+document.addEventListener('contextmenu', (e) => e.preventDefault());
 followTouch($('zoom'), {
   start: (t, time) => gestures.zoomDown(t.clientY, time),
   move: (t) => gestures.zoomMove(t.clientY, $('zoom').clientHeight),
@@ -160,7 +242,11 @@ function onMotion(e: DeviceMotionEvent): void {
 setInterval(() => {
   // A hidden page is silent on purpose: the computer then lets go of the buttons.
   if (!document.hidden && performance.now() - lastSent >= HEARTBEAT_MS) {
-    sendMotion();
+    if (touchMode()) {
+      sendContacts(!contacts.active);
+    } else {
+      sendMotion();
+    }
   }
 }, HEARTBEAT_MS);
 
@@ -168,6 +254,10 @@ setInterval(() => {
 function released(): void {
   if (!inUse()) {
     gestures.release(now());
+    contacts.clear();
+    if (touchMode()) {
+      sendContacts(true);
+    }
   }
   show();
 }
@@ -194,6 +284,19 @@ function onMessage(m: Output): void {
       sendView();
       break;
     case 'cfg':
+      if (m.cfg.inputMode !== settings.inputMode) {
+        gestures.release(now());
+        contacts.clear();
+      }
+      if (m.limits !== limits) {
+        limits = m.limits;
+        limitsShown = true;
+        clearTimeout(limitsTimer);
+        limitsTimer = setTimeout(() => {
+          limitsShown = false;
+          show();
+        }, 8000);
+      }
       settings = m.cfg;
       gestures.settings = settings;
       gestures.zoom = Math.min(gestures.zoom, settings.maxZoom);
@@ -242,6 +345,12 @@ function showZoom(): void {
 
 function showSettings(): void {
   $('board').classList.toggle('mirror', settings.mirror);
+  const touch = touchMode();
+  $('left').hidden = $('right').hidden = touch;
+  $('move').hidden = !touch;
+  $('mode').setAttribute('aria-checked', String(touch));
+  $('mode-mouse').classList.toggle('on', !touch);
+  $('mode-touch').classList.toggle('on', touch);
   for (const key of PHONE_SETTINGS) {
     const input = $<HTMLInputElement>(`set-${key}`);
     const value = settings[key];
@@ -260,7 +369,7 @@ function show(): void {
   $('start').hidden = started;
   $('wait').hidden = !started || allowed || status.s === 'lost';
   $('turn').hidden = !(started && allowed && portrait.matches);
-  $('marker').hidden = !allowed || !settings.marker;
+  $('marker').hidden = !allowed || !settings.marker || touchMode();
   $('safety').textContent = status.s === 'asking' ? status.code : '';
   $('again').hidden = !(status.s === 'failed' && ['refused', 'protocol'].includes(status.reason));
   $('message').textContent =
@@ -274,9 +383,11 @@ function show(): void {
       ? 'Connection lost. Trying again.'
       : paused
         ? 'Paused on the computer.'
-        : motionAccess === 'denied'
-          ? 'No access to motion: only touch works. Allow it in the browser settings of this page.'
-          : '';
+        : limits && limitsShown
+          ? limits
+          : motionAccess === 'denied'
+            ? 'No access to motion: only touch works. Allow it in the browser settings of this page.'
+            : '';
   $('note').hidden = note === '';
   $('note').textContent = note;
 }

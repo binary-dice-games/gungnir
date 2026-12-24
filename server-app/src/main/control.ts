@@ -5,10 +5,13 @@
  */
 import { PointerModel } from '@gungnir/motion';
 import type { Area, Point, Size } from '@gungnir/motion';
+import type { ContactState, PenState } from '@gungnir/motion';
 import type { Input, Output, Settings, Totals } from '@gungnir/protocol';
 import { fromSystem, toSystem } from './displays';
 import type { DisplayInfo } from './displays';
 import type { InputDriver } from './driver/driver';
+import { MouseTouch } from './driver/touch';
+import type { PenAt, TouchDriver } from './driver/touch';
 
 /** A held button is let go when the phone is silent for this long. */
 export const SILENCE_MS = 500;
@@ -29,6 +32,11 @@ export class Control {
   /** The view in physical pixels of the phone, which the video need not exceed. */
   private view: Size = { width: 1280, height: 720 };
   private last: Totals | null = null;
+  /** Open while a phone is here in touch mode. */
+  private touch: TouchDriver | null = null;
+  private active = false;
+  private lastTouch = 0;
+  private touching = false;
   private lastHeard = 0;
   private held: [boolean, boolean] = [false, false];
   /** Where the cursor was put, and where the system said it was right after. */
@@ -42,6 +50,8 @@ export class Control {
     private settings: Settings,
     private readonly events: ControlEvents,
     private readonly now: () => number = Date.now,
+    /** Opens the system's touch and pen input. */
+    private readonly openTouch: () => TouchDriver = () => new MouseTouch(driver, null),
   ) {
     this.model = new PointerModel(display.size);
   }
@@ -54,13 +64,20 @@ export class Control {
     return { ...this.model.area };
   }
 
+  /** What does not work in touch mode on this computer, while that mode is in use. */
+  get touchLimits(): string | null {
+    return this.touch?.limits ?? null;
+  }
+
   /** A phone was allowed or came back: it starts from where the cursor is. */
   begin(): void {
     this.release();
     this.last = null;
+    this.active = true;
     this.takeCursor(this.driver.get());
+    this.enterMode();
     this.events.send({ k: 'allow', zoom: this.model.zoom }, false);
-    this.events.send({ k: 'cfg', cfg: this.settings }, false);
+    this.events.send({ k: 'cfg', cfg: this.settings, limits: this.touchLimits }, false);
     this.events.send({ k: 'paused', on: this.isPaused }, false);
     this.changed();
   }
@@ -68,16 +85,28 @@ export class Control {
   /** The phone is gone: nothing stays pressed. */
   end(): void {
     this.release();
+    this.active = false;
+    this.enterMode();
     this.last = null;
   }
 
   setSettings(settings: Settings): void {
+    const mode = settings.inputMode !== this.settings.inputMode;
+    if (mode) {
+      this.release();
+    }
     this.settings = settings;
-    if (this.model.zoom > settings.maxZoom) {
-      this.model.setZoom(settings.maxZoom);
+    if (mode && this.active) {
+      if (settings.inputMode === 'mouse') {
+        this.takeCursor(this.driver.get());
+      }
+      this.enterMode();
       this.changed();
     }
-    this.events.send({ k: 'cfg', cfg: settings }, false);
+    if (this.model.zoom > settings.maxZoom) {
+      this.setZoom(settings.maxZoom);
+    }
+    this.events.send({ k: 'cfg', cfg: settings, limits: this.touchLimits }, false);
   }
 
   /** Another display, or the same one with another size. */
@@ -88,6 +117,7 @@ export class Control {
     this.model = new PointerModel(display.size, aspect);
     this.model.setZoom(zoom);
     this.takeCursor(this.driver.get());
+    this.centre();
     this.changed();
   }
 
@@ -103,6 +133,10 @@ export class Control {
       case 'start':
         this.lastHeard = this.now();
         this.last = m;
+        this.lastTouch = m.s;
+        break;
+      case 'touch':
+        this.contacts(m.s, m);
         break;
       case 'motion':
         this.apply(m);
@@ -110,17 +144,17 @@ export class Control {
       case 'button':
         // The movement up to the press first, so a line starts where the thumb was.
         this.apply(m);
-        if (!this.isPaused && this.last) {
+        if (!this.isPaused && this.last && this.settings.inputMode === 'mouse') {
           this.button(m.b, m.d);
         }
         break;
       case 'zoom':
-        this.model.setZoom(Math.min(m.z, this.settings.maxZoom));
-        this.changed();
+        this.setZoom(Math.min(m.z, this.settings.maxZoom));
         break;
       case 'view':
         this.view = { width: m.w * m.ratio, height: m.h * m.ratio };
         this.model.setAspect(m.w / m.h);
+        this.centre();
         this.changed();
         break;
       default:
@@ -128,8 +162,15 @@ export class Control {
     }
   }
 
-  /** To be called every 100 ms or so. */
+  /** To be called every 50 ms or so. */
   tick(): void {
+    if (this.touch) {
+      if (this.touching && this.now() - this.lastHeard > SILENCE_MS) {
+        this.release();
+      }
+      this.touch.refresh();
+      return;
+    }
     if (this.held.includes(true)) {
       if (this.now() - this.lastHeard > SILENCE_MS) {
         this.release();
@@ -146,8 +187,73 @@ export class Control {
   }
 
   release(): void {
+    if (this.touching) {
+      this.touching = false;
+      this.touch?.update([], null);
+    }
     this.button(0, false);
     this.button(1, false);
+  }
+
+  /** Opens or closes the touch input as the mode asks. */
+  private enterMode(): void {
+    const on = this.active && this.settings.inputMode === 'touch';
+    if (on && !this.touch) {
+      this.touch = this.openTouch();
+    } else if (!on && this.touch) {
+      this.touch.close();
+      this.touch = null;
+    }
+    this.centre();
+  }
+
+  /** In touch mode the model's cursor is the centre of the area; the system's stays where it is. */
+  private centre(): void {
+    if (this.touch) {
+      this.model.pan(0, 0);
+    }
+  }
+
+  private setZoom(zoom: number): void {
+    this.model.setZoom(zoom);
+    this.centre();
+    this.changed();
+  }
+
+  /** Everything that touches the phone's view; older states that arrive late are dropped. */
+  private contacts(s: number, m: ContactState): void {
+    const { touch } = this;
+    if (!touch || !this.last || s <= this.lastTouch) {
+      return;
+    }
+    this.lastHeard = this.now();
+    this.lastTouch = s;
+    if (this.isPaused) {
+      return;
+    }
+    const { area } = this.model;
+    const at = (p: Point): Point =>
+      toSystem(this.display, {
+        x: Math.min(area.x + p.x * area.width, this.display.size.width - 1),
+        y: Math.min(area.y + p.y * area.height, this.display.size.height - 1),
+      });
+    const fingers = m.f.map((f) => ({ ...at(f), id: f.i, pressure: f.p }));
+    const pen = (p: PenState): PenAt => ({
+      ...at(p),
+      pressure: p.p,
+      tiltX: p.tx,
+      tiltY: p.ty,
+      contact: p.d,
+      barrel: p.b,
+      eraser: p.e,
+    });
+    for (const p of m.n) {
+      touch.update(fingers, pen(p));
+    }
+    if (m.n.length === 0) {
+      touch.update(fingers, null);
+    }
+    this.touching = fingers.length > 0 || m.n.length > 0;
   }
 
   private button(index: 0 | 1, down: boolean): void {
@@ -169,20 +275,32 @@ export class Control {
       return;
     }
     const before = { ...model.cursor };
+    const touch = this.touch !== null;
     const [ax, ay] = [m.ax - last.ax, m.ay - last.ay];
     if (ax !== 0 || ay !== 0) {
       const speed = (this.display.size.width / settings.aimDegrees) * model.zoom ** ZOOM_SLOWDOWN;
-      model.aim(ax * speed, ay * speed);
+      if (touch) {
+        model.pan(ax * speed, ay * speed);
+      } else {
+        model.aim(ax * speed, ay * speed);
+      }
     }
     const [tx, ty] = [m.tx - last.tx, m.ty - last.ty];
     if (tx !== 0 || ty !== 0) {
-      model.fine(tx, ty);
+      if (touch) {
+        // The picture goes with the finger.
+        model.pan(-tx * model.area.width, -ty * model.area.height);
+      } else {
+        model.fine(tx, ty);
+      }
     }
-    if (m.px !== undefined && m.py !== undefined) {
+    if (!touch && m.px !== undefined && m.py !== undefined) {
       model.touch({ x: m.px, y: m.py });
     }
     if (model.cursor.x !== before.x || model.cursor.y !== before.y) {
-      this.moveCursor();
+      if (!touch) {
+        this.moveCursor();
+      }
       this.changed();
     }
   }

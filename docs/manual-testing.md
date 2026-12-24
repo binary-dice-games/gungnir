@@ -1,6 +1,6 @@
 # Manual testing
 
-What the automated tests cannot check: real phones, sensors, networks and screens. Do it before a
+What the automated tests cannot check: real phones and tablets, sensors, networks and screens. Do it before a
 release, on Windows, macOS and Linux X11, with an Android phone and an iPhone, and record the results
 in `spec/01_core_features/PLAN.md` step 10.
 
@@ -41,3 +41,15 @@ in `spec/01_core_features/PLAN.md` step 10.
 |---|---|---|
 | 17 | Install, start, connect, uninstall | Works; on macOS both permissions are explained and enough |
 | 18 | **Ctrl+Alt+G**, **Stop**, closing the window | Control stops at once |
+
+## Touch and pen
+
+| # | Check | Expected |
+|---|---|---|
+| 19 | Touch mode: tap, drag and pinch in a browser's map on the computer | As on a touch screen, at the place under the finger |
+| 20 | Draw with an S Pen or Apple Pencil in a paint program with pens | Thick and thin lines; no gaps in quick strokes |
+| 21 | The pen above the screen, its side button, its eraser | Cursor or preview follows; right click; erases |
+| 22 | Rest the hand on the tablet while drawing | No marks or clicks |
+| 23 | Hold **Move the area**, turn or drag | The area moves; nothing is drawn |
+| 24 | Turn Wi-Fi off while drawing | The stroke ends within a second |
+| 25 | A tablet in both hands | Thumbs reach zoom, switch and buttons without moving the hands |

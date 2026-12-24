@@ -30,13 +30,46 @@ disconnect** forgets it and makes a new code.
 | Slider at the left edge | Zoom; tap it twice to switch between two levels |
 | Gear | Settings of the phone |
 
-**Ctrl+Alt+G** on the computer pauses and resumes. Buttons are released when the phone is silent
+On a tablet the controls are in the lower corner, where the thumb is.
+
+## Touch and pen
+
+Tap **Mouse / Touch, pen** above the buttons. What touches the video now touches the computer at that
+place: several fingers, or a pen with pressure, tilt, side button and eraser.
+
+Hold **Move the area** to go elsewhere: turn the phone, or drag the video with another finger. The
+zoom works as before; zoom in for finer lines.
+
+| Computer | Fingers | Pen |
+|---|---|---|
+| Windows 10 (1809) or newer | All | With pressure |
+| Linux (X11) | All, after the step below | With pressure, after the step below |
+| macOS | One, as the mouse | With pressure |
+
+Pressure needs a device with an active pen, for example an S Pen or an Apple Pencil. With a plain
+rubber stylus the pen is a finger. The program on the computer must support pens too.
+
+**Linux** lets programs make a touch screen and a pen only with permission. To give it to the person
+at the computer, then log out and in:
+
+```sh
+echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' |
+  sudo tee /etc/udev/rules.d/60-gungnir.rules
+echo uinput | sudo tee /etc/modules-load.d/gungnir.conf
+sudo modprobe uinput
+sudo udevadm control --reload && sudo udevadm trigger /dev/uinput
+```
+
+Every program you run can then make input devices. Without it, touch and pen work as the mouse.
+
+**Ctrl+Alt+G** on the computer pauses and resumes. Buttons, fingers and pen are released when the phone is silent
 for half a second.
 
 ## Settings
 
 The window on the computer has all of them, the phone's gear those that concern the phone.
 
+- **The phone or tablet works as:** a mouse, or a touch screen and pen.
 - **Aim also while touching:** the gyroscope keeps working under the thumb, for long distances.
 - **The thumb works like a touch screen:** the cursor jumps under the thumb.
 - **Degrees across the screen:** fewer degrees, faster aim.

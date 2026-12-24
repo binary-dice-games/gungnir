@@ -35,8 +35,8 @@ import type { ControlCommand, ControlState, SessionCommand, SessionReport } from
 import { Control } from './control';
 import { describeDisplay } from './displays';
 import type { DisplayInfo } from './displays';
-import { createDriver } from './driver';
-import type { InputDriver } from './driver';
+import { createDriver, createTouchDriver } from './driver';
+import type { InputDriver, TouchDriver } from './driver';
 import { LocalServer, PORT, addresses, fingerprintOf, loadCertificate } from './local-server';
 import type { Certificate } from './local-server';
 import { Outline, canHideFromCapture } from './outline';
@@ -53,6 +53,8 @@ export interface AppOptions {
   dir: string;
   /** For tests: moves the cursor instead of the system's driver. */
   driver?: InputDriver;
+  /** For tests: takes the touches and the pen. */
+  touch?: TouchDriver;
   /** The port to try first; 0 for any. */
   port?: number;
   /** The public page and trackers; null: only the offline way. */
@@ -104,10 +106,18 @@ export class GungnirApp {
     if (!this.driver) {
       return;
     }
-    this.control = new Control(this.driver, this.display, this.settings, {
-      moved: (area, view) => this.moved(area, view),
-      send: (m, fast) => this.toPhone(m, fast),
-    });
+    const { driver } = this;
+    this.control = new Control(
+      driver,
+      this.display,
+      this.settings,
+      {
+        moved: (area, view) => this.moved(area, view),
+        send: (m, fast) => this.toPhone(m, fast),
+      },
+      Date.now,
+      () => this.options.touch ?? createTouchDriver(driver),
+    );
     this.answerCaptures();
     this.certificate = await loadCertificate(join(app.getPath('userData'), 'certificate.json'));
     this.fingerprint = fingerprintOf(this.certificate);
@@ -117,14 +127,14 @@ export class GungnirApp {
     for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
       screen.on(event as 'display-added', () => this.displaysChanged());
     }
-    setInterval(() => this.control?.tick(), 100);
+    setInterval(() => this.control?.tick(), 50);
     setInterval(() => this.ping(), 250);
     setInterval(() => void this.refresh(), 2000);
   }
 
   /** Lets go of the mouse; called before the app quits. */
   quit(): void {
-    this.control?.release();
+    this.control?.end();
   }
 
   showWindow(): void {
@@ -637,6 +647,7 @@ export class GungnirApp {
       asking: asking && { name: asking.name, code: asking.code },
       phone: allowed && { name: allowed.name, connected: allowed.connected },
       paused: this.control?.paused ?? false,
+      touchLimits: this.control?.touchLimits ?? null,
       rtt: allowed?.connected ? this.rtt() : null,
       error: this.error,
       settings: this.settings,

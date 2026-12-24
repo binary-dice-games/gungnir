@@ -18,6 +18,10 @@
       * {
         box-sizing: border-box;
       }
+      html {
+        /* The code's size depends on the window: no scroll bar may come and go. */
+        scrollbar-gutter: stable;
+      }
       body {
         margin: 0;
         padding: 20px;
@@ -137,7 +141,10 @@
 
       <section id="asking" class="card center" role="alertdialog" aria-labelledby="question" hidden>
         <h1 id="question"></h1>
-        <p>It will see this screen and use the mouse. Allow it only if it shows the same code:</p>
+        <p>
+          It will see this screen and use the mouse, touch and pen. Allow it only if it shows the
+          same code:
+        </p>
         <p id="safety"></p>
         <div class="row">
           <button id="deny">Don't allow</button>
@@ -164,6 +171,7 @@
         <p class="soft">Ctrl+Alt+G pauses and resumes at any time.</p>
       </section>
 
+      <p id="limits" class="soft" hidden></p>
       <p id="error" role="alert" hidden></p>
 
       <details id="settings" class="card">

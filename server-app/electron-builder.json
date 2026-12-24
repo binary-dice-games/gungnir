@@ -52,7 +52,7 @@
     "artifactName": "gungnir.${ext}",
     "category": "Utility",
     "maintainer": "Binary Dice Games",
-    "synopsis": "Turns a phone into a precise air mouse."
+    "synopsis": "Turns a phone or tablet into a precise mouse, pen and touch screen."
   },
   "deb": { "depends": ["libxtst6", "libx11-6", "libgtk-3-0", "libnss3", "libasound2"] },
   "npmRebuild": false,

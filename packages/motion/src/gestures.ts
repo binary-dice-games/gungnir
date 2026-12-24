@@ -12,6 +12,8 @@ export interface GestureSettings {
   aimWhileTouching: boolean;
   touchStyle: 'touchpad' | 'direct';
   maxZoom: number;
+  /** With 'touch' the thumb and the rotation only move the area, while `move` is held. */
+  inputMode?: 'mouse' | 'touch';
 }
 
 export interface GestureEvents {
@@ -33,6 +35,8 @@ export class Gestures {
   touchAt: Point | null = null;
   zoom = 1;
   readonly held: [boolean, boolean] = [false, false];
+  /** The control that moves the area in touch mode is held. */
+  moving = false;
   private thumb: Point | null = null;
   private slide: { y: number; from: number; t: number; moved: boolean } | null = null;
   /** The level a double tap goes to. */
@@ -47,11 +51,17 @@ export class Gestures {
 
   /** Whether rotation moves the cursor now. */
   aiming(): boolean {
+    if (this.settings.inputMode === 'touch') {
+      return this.moving;
+    }
     return this.settings.aimWhileTouching || (!this.thumb && !this.held.includes(true));
   }
 
   /** The thumb on the view, at `p` pixels from the view's corner. */
   thumbDown(p: Point, view: Size): void {
+    if (this.settings.inputMode === 'touch' && !this.moving) {
+      return;
+    }
     this.thumb = p;
     this.follow(p, view);
   }
@@ -60,7 +70,7 @@ export class Gestures {
     if (!this.thumb) {
       return;
     }
-    if (this.settings.touchStyle === 'touchpad') {
+    if (!this.direct()) {
       this.travel.x += (p.x - this.thumb.x) / view.width;
       this.travel.y += (p.y - this.thumb.y) / view.height;
     }
@@ -73,12 +83,21 @@ export class Gestures {
     this.touchAt = null;
   }
 
+  /** Holds or lets go of the control that moves the area in touch mode. */
+  move(down: boolean): void {
+    this.moving = down;
+    if (!down) {
+      this.thumbUp();
+    }
+  }
+
+  private direct(): boolean {
+    return this.settings.touchStyle === 'direct' && this.settings.inputMode !== 'touch';
+  }
+
   private follow(p: Point, view: Size): void {
     const part = (v: number): number => Math.min(Math.max(v, 0), 1);
-    this.touchAt =
-      this.settings.touchStyle === 'direct'
-        ? { x: part(p.x / view.width), y: part(p.y / view.height) }
-        : null;
+    this.touchAt = this.direct() ? { x: part(p.x / view.width), y: part(p.y / view.height) } : null;
     this.events.motion();
   }
 
@@ -95,7 +114,7 @@ export class Gestures {
 
   /** Lets go of everything: the page is hidden or turned, or the connection was lost. */
   release(t: number): void {
-    this.thumbUp();
+    this.move(false);
     this.slide = null;
     this.button(0, false, t);
     this.button(1, false, t);

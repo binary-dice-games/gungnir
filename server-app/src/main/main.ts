@@ -4,7 +4,7 @@ import { app } from 'electron';
 import { GungnirApp } from './app';
 import { ONLINE } from '@gungnir/protocol';
 import type { Online } from '@gungnir/protocol';
-import { FakeDriver } from './driver/fake';
+import { FakeDriver, FakeTouch } from './driver/fake';
 import { forbiddenSwitches } from './switches';
 
 // Real local addresses for the phone instead of mDNS names, which some networks do not resolve;
@@ -28,15 +28,16 @@ if (app.isPackaged && forbiddenSwitches(process.argv).length > 0) {
 } else {
   void app.whenReady().then(async () => {
     const driver = testing ? new FakeDriver() : undefined;
+    const touch = new FakeTouch();
     const gungnir = new GungnirApp({
       dir: __dirname,
       online: testing
         ? (JSON.parse(process.env.GUNGNIR_TEST_ONLINE ?? 'null') as Online | null)
         : ONLINE,
-      ...(driver ? { driver, port: 0 } : {}),
+      ...(driver ? { driver, touch, port: 0 } : {}),
     });
     if (driver) {
-      Object.assign(globalThis, { __gungnir: { app: gungnir, driver } });
+      Object.assign(globalThis, { __gungnir: { app: gungnir, driver, touch } });
     }
     app.on('second-instance', () => gungnir.showWindow());
     app.on('will-quit', () => gungnir.quit());

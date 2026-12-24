@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright-core';
 import type { ElectronApplication, Page } from 'playwright-core';
+import type { FingerAt, PenAt } from '../../server-app/src/main/driver/touch';
 import type { Area, Point } from '@gungnir/motion';
 import type { Online } from '@gungnir/protocol';
 import { buildServerApp } from '../../server-app/scripts/build.mjs';
@@ -24,7 +25,8 @@ export const canRunApp =
 interface Hook {
   __gungnir: {
     driver: { at: Point; held: [boolean, boolean]; log: string[] };
-    app: { control: { area: Area } };
+    touch: { log: { fingers: FingerAt[]; pen: PenAt | null }[] };
+    app: { control: { area: Area }; links: { url: string }[] };
   };
 }
 
@@ -100,6 +102,11 @@ export class TestApp {
     });
   }
 
+  /** Every state of fingers and pen that the computer got. */
+  touch(): Promise<Hook['__gungnir']['touch']['log']> {
+    return this.electron.evaluate(() => (globalThis as unknown as Hook).__gungnir.touch.log);
+  }
+
   /** Puts the cursor somewhere, as the real mouse would. */
   async moveMouse(at: Point): Promise<void> {
     await this.electron.evaluate((_e, p) => {
@@ -115,8 +122,10 @@ export class TestApp {
   async link(): Promise<string> {
     const control = await this.page('control');
     await control.locator('#code').waitFor();
-    await control.locator('#copy').click();
-    const url = await this.electron.evaluate(({ clipboard }) => clipboard.readText());
+    // Not through the clipboard: tests that run at the same time share it.
+    const url = await this.electron.evaluate(
+      () => (globalThis as unknown as Hook).__gungnir.app.links[0]!.url,
+    );
     return url.replace(/\/\/[\d.]+:/, '//127.0.0.1:');
   }
 

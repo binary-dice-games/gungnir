@@ -82,6 +82,15 @@ export class PointerModel {
     this.contain();
   }
 
+  /** Moves the area alone; the cursor stays at its centre. For the touch and pen mode. */
+  pan(dx: number, dy: number): void {
+    const { area, cursor, display } = this;
+    area.x = clamp(area.x + dx, 0, display.width - area.width);
+    area.y = clamp(area.y + dy, 0, display.height - area.height);
+    cursor.x = area.x + area.width / 2;
+    cursor.y = area.y + area.height / 2;
+  }
+
   private moveCursor(dx: number, dy: number): void {
     this.cursor.x = clamp(this.cursor.x + dx, 0, this.display.width - 1);
     this.cursor.y = clamp(this.cursor.y + dy, 0, this.display.height - 1);

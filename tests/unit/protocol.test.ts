@@ -13,6 +13,9 @@ import {
 
 const totals = { s: 3, ax: 1, ay: -2, tx: 0.5, ty: 0 };
 
+const finger = { i: 1, x: 0.5, y: 0.5, p: 0.5 };
+const pen = { x: 0.1, y: 0.2, p: 0.3, tx: -40, ty: 5, d: true, b: false, e: false };
+
 describe('messages of the phone', () => {
   it('keeps valid messages, with their known fields only', () => {
     expect(cleanInput({ k: 'motion', ...totals, evil: 1 })).toEqual({ k: 'motion', ...totals });
@@ -21,6 +24,8 @@ describe('messages of the phone', () => {
       py: 1,
     });
     expect(cleanInput({ k: 'button', b: 1, d: true, ...totals })).toMatchObject({ b: 1, d: true });
+    const touch = { k: 'touch', s: 4, f: [finger], n: [pen, pen] };
+    expect(cleanInput({ ...touch, f: [{ ...finger, evil: 1 }], evil: 1 })).toEqual(touch);
     expect(cleanInput({ k: 'zoom', z: 2 })).toEqual({ k: 'zoom', z: 2 });
     expect(cleanInput({ k: 'view', w: 700, h: 390, ratio: 3 })).toMatchObject({ w: 700, h: 390 });
   });
@@ -43,6 +48,16 @@ describe('messages of the phone', () => {
     { k: 'zoom', z: 1e9 },
     { k: 'view', w: 0, h: 390, ratio: 3 },
     { k: 'view', w: 9000, h: 60, ratio: 3 },
+    { k: 'touch', s: 1, f: [] },
+    { k: 'touch', s: -1, f: [], n: [] },
+    { k: 'touch', s: 1, f: [{ ...finger, x: 1.1 }], n: [] },
+    { k: 'touch', s: 1, f: [{ ...finger, i: 0.5 }], n: [] },
+    { k: 'touch', s: 1, f: [finger, finger], n: [] },
+    { k: 'touch', s: 1, f: Array.from({ length: 11 }, (_v, i) => ({ ...finger, i })), n: [] },
+    { k: 'touch', s: 1, f: [], n: [{ ...pen, tx: 91 }] },
+    { k: 'touch', s: 1, f: [], n: [{ ...pen, d: 1 }] },
+    { k: 'touch', s: 1, f: [], n: [null] },
+    { k: 'touch', s: 1, f: [], n: Array.from({ length: 65 }, () => pen) },
     { k: 'set' },
     { k: 'set', change: { fps: 10 } },
     { k: 'set', change: { mirror: 'yes' } },
@@ -128,9 +143,15 @@ describe('links and codes', () => {
     await expect(safetyCode('', 'x')).rejects.toThrow();
   });
 
-  it('names the phone', () => {
-    expect(deviceName('Mozilla/5.0 (Linux; Android 15) Chrome/140')).toBe('Android phone');
+  it('names the phone or tablet', () => {
+    expect(deviceName('Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile')).toBe('Android phone');
+    expect(deviceName('Mozilla/5.0 (Linux; Android 15) Chrome/140')).toBe('Android tablet');
+    expect(deviceName('Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari', true)).toBe('iPad');
+    expect(deviceName('Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari')).toBe('device');
     expect(deviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)')).toBe('iPhone');
+    for (const name of ['iPhone', 'iPad', 'Android phone', 'Android tablet', 'device']) {
+      expect(deviceName(name)).toBe(name);
+    }
     expect(deviceName('<b>hello</b>')).toBe('device');
   });
 });

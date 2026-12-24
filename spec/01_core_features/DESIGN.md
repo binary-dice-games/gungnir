@@ -10,10 +10,13 @@ cursor. The phone's rotation moves the cursor and the **area**, a rectangle of t
 screen that is streamed to the phone. Touching the phone's screen moves the cursor precisely
 inside the area. The main use is drawing in inksplat or any other program.
 
+The phone or tablet can also be the computer's touch screen and pen (section 4.5), for computers
+that have none. "Phone" means both kinds of device in this document.
+
 In the first version: one phone, one display, landscape, left and right button, zoom.
 
 Out of scope for now: scroll, middle button, keyboard, undo button, portrait, several phones,
-pen pressure, sound, use away from the computer's local network.
+sound, use away from the computer's local network.
 
 ## 2. Design goals
 
@@ -122,6 +125,39 @@ out.
 At about 4x to 5x a phone's view shows a 24-inch monitor at its physical size: one centimetre of
 thumb is one centimetre on the monitor. More zoom is finer than a hand at the monitor.
 
+### 4.5 Touch and pen
+
+A two-way switch above the buttons chooses what the phone is; it is also a setting (`inputMode`),
+the same on both sides, and kept.
+
+- **Mouse:** everything above.
+- **Touch, pen:** what touches the view touches the computer at that place of the area: up to ten
+  fingers, and a pen with pressure, tilt, side button, eraser and hovering, as far as the device
+  reports them.
+
+In touch mode:
+
+- The two buttons become one, **Move the area**. While it is held, rotation and a finger on the
+  view move the area, the picture going with the finger, and nothing reaches the computer.
+  Otherwise the area stands still: a touch must land where it was aimed.
+- While a pen is near, fingers do not count: they are the hand that holds it.
+- The phone sends the state of all contacts, not changes, so a lost message heals with the next
+  one. The pen's part is its path since the message before, because browsers bundle several samples
+  per picture. Presses and lifts go over the reliable channel.
+- Everything is lifted in the cases in which buttons are released (section 8), and on a change
+  of mode.
+
+| System | Touch | Pen | How |
+|---|---|---|---|
+| Windows 10 1809 or newer | Yes | Yes | Synthetic pointer devices |
+| Linux X11 | Yes | Yes | Virtual devices through `/dev/uinput`, which needs a permission |
+| macOS | One finger, as the mouse | Pressure and tilt | Tablet fields of mouse events; programs cannot touch |
+
+Where a system refuses, pen and first finger work as the mouse, and both sides say what is missing.
+
+**Tablets.** From 800 x 540 CSS pixels on, zoom and buttons are in the lower part of the strip, no
+higher than a thumb reaches from the edge at which a tablet is held. Everything else is the same.
+
 ## 5. Architecture
 
 ```
@@ -155,6 +191,8 @@ Planned modules:
 | `Control` | Main process: applies the allowed phone's messages to `PointerModel`, moves the cursor, releases buttons on silence, yields to the real mouse. Knows nothing of Electron |
 | `Pairing` | Main process: which phone is waiting, allowed or refused (section 6.1). Pure state machine |
 | `InputDriver` | Moves the cursor and presses buttons; one implementation per system and a fake for tests |
+| `Contacts` | Pointer events to the state of fingers and pen (section 4.5). Pure |
+| `TouchDriver` | Touches and draws; one implementation per system, one on top of the mouse, and a fake. Open only while a phone is in touch mode, because it adds devices to the computer |
 | `AreaStream` | Capture, crop and encode |
 | `LocalServer` | Offline connections: serves the phone page and carries the connection messages over HTTPS (section 6.3) |
 | `Outline` | The border of section 4.3: one transparent window over the whole display, in which the border moves (moving a window lags and flickers) |
@@ -201,7 +239,7 @@ Rules:
   it keeps a random key in session storage that the app remembers until it quits. The key is its
   peer id, so `collab-session` never tells one phone about another (`isolateGuests`).
 - **Stop** makes a new token and forgets the phone.
-- The device name in the question ("iPhone", "Android phone") comes from the browser; it is a
+- The device name in the question ("iPhone", "Android tablet") comes from the browser; it is a
   hint, not proof.
 - The QR window is left out of screen captures where the system can (Windows, macOS): gungnir is
   used while sharing a screen, and others in the call could scan it. **Allow** is the protection
@@ -245,10 +283,11 @@ Messages, all validated by the server:
 |---|---|---|
 | fast | motion | Sequence number; **total** aim and thumb travel since joining; whether the thumb is down |
 | reliable | button | Which, down or up, and the totals at that moment |
+| fast; reliable for presses and lifts | touch | Sequence number; all fingers; the pen's path since the message before |
 | reliable | zoom | The level |
 | reliable | view | The view's size and pixel ratio, from which the area's shape follows |
 | reliable | set | One setting changed on the phone; only those that concern the phone |
-| reliable, to phone | allow, cfg, paused | The phone is allowed; the settings; input is paused |
+| reliable, to phone | allow, cfg, paused | The phone is allowed; the settings and what does not work here in touch mode; input is paused |
 | fast, to phone | state | Cursor and area, zoom |
 
 Totals instead of differences make a lost motion packet harmless. A button message applies its
@@ -285,7 +324,7 @@ totals first, so a line starts and ends where the thumb was.
 ## 8. Constraints and invariants
 
 - No input is applied and no video sent before the phone is confirmed.
-- The server releases every button when the phone disconnects, hides its page, or sends nothing
+- The server releases every button, finger and pen when the phone disconnects, hides its page, or sends nothing
   for 500 ms *(tune)*; the phone sends motion every 100 ms even when
   nothing moves.
 - Settings are kept by the server only; both sides show them and either can change them.

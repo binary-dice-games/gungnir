@@ -22,6 +22,28 @@ function make(settings: Partial<GestureSettings> = {}): void {
 }
 beforeEach(() => make());
 
+describe('touch mode (DESIGN 4.5)', () => {
+  it('moves the area only while that control is held', () => {
+    make({ inputMode: 'touch', touchStyle: 'direct', aimWhileTouching: true });
+    expect(g.aiming()).toBe(false);
+    g.thumbDown({ x: 10, y: 10 }, VIEW);
+    g.thumbMove({ x: 80, y: 10 }, VIEW);
+    expect(events.motion).not.toHaveBeenCalled();
+    g.move(true);
+    expect(g.aiming()).toBe(true);
+    g.thumbDown({ x: 10, y: 10 }, VIEW);
+    g.thumbMove({ x: 80, y: 10 }, VIEW);
+    expect(g.travel.x).toBeCloseTo(0.1);
+    expect(g.touchAt).toBeNull();
+    g.move(false);
+    g.thumbMove({ x: 150, y: 10 }, VIEW);
+    expect(g.travel.x).toBeCloseTo(0.1);
+    g.move(true);
+    g.release(1);
+    expect(g.aiming()).toBe(false);
+  });
+});
+
 describe('aiming and the thumb (DESIGN 4.2)', () => {
   it('aims only with the thumb up and no button held', () => {
     expect(g.aiming()).toBe(true);

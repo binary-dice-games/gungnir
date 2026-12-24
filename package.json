@@ -2,7 +2,7 @@
   "name": "gungnir",
   "version": "0.1.0",
   "private": true,
-  "description": "Turns a phone into a precise air mouse for drawing on a computer's screen.",
+  "description": "Turns a phone or tablet into a precise air mouse, touch screen and pen for drawing on a computer's screen.",
   "license": "MIT",
   "type": "module",
   "workspaces": [

@@ -5,6 +5,8 @@
  */
 
 export interface Settings {
+  /** The phone moves the mouse, or its fingers and pen are those of the computer. */
+  inputMode: 'mouse' | 'touch';
   /** Rotation also moves the cursor while the thumb is on the view or a button is held. */
   aimWhileTouching: boolean;
   touchStyle: 'touchpad' | 'direct';
@@ -34,6 +36,7 @@ type Rule =
   | { value: number; min: number; max: number };
 
 const RULES: Record<keyof Settings, Rule> = {
+  inputMode: { value: 'mouse', of: ['mouse', 'touch'] },
   aimWhileTouching: { value: false },
   touchStyle: { value: 'touchpad', of: ['touchpad', 'direct'] },
   mirror: { value: false },
@@ -49,7 +52,13 @@ const RULES: Record<keyof Settings, Rule> = {
 };
 
 /** The settings the phone may change. */
-export const PHONE_SETTINGS = ['aimWhileTouching', 'touchStyle', 'mirror', 'marker'] as const;
+export const PHONE_SETTINGS = [
+  'inputMode',
+  'aimWhileTouching',
+  'touchStyle',
+  'mirror',
+  'marker',
+] as const;
 
 export const DEFAULT_SETTINGS: Settings = cleanSettings({});
 

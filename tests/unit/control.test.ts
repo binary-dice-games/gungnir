@@ -1,10 +1,11 @@
 // MIT License © 2026 Binary Dice Games
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { FingerState, PenState } from '@gungnir/motion';
 import { DEFAULT_SETTINGS } from '@gungnir/protocol';
 import type { Output, Totals } from '@gungnir/protocol';
 import { Control, SILENCE_MS } from '../../server-app/src/main/control';
 import type { DisplayInfo } from '../../server-app/src/main/displays';
-import { FakeDriver } from '../../server-app/src/main/driver/fake';
+import { FakeDriver, FakeTouch } from '../../server-app/src/main/driver/fake';
 
 const DISPLAY: DisplayInfo = {
   id: 1,
@@ -160,5 +161,104 @@ describe('Control', () => {
     control.begin();
     expect(sent.findLast((m) => m.k === 'allow')).toEqual({ k: 'allow', zoom: 2 });
     expect(sent.findLast((m) => m.k === 'state')).toMatchObject({ y: 0.5 });
+  });
+});
+
+describe('touch mode', () => {
+  let touch: FakeTouch;
+  const finger = (i: number, x: number, y: number): FingerState => ({ i, x, y, p: 0.5 });
+  const pen = (x: number, p: number): PenState => ({
+    x,
+    y: 0.5,
+    p,
+    tx: 10,
+    ty: -5,
+    d: p > 0,
+    b: false,
+    e: false,
+  });
+  const contacts = (f: FingerState[], n: PenState[] = []): void =>
+    control.message({ k: 'touch', s: ++s, f, n });
+
+  beforeEach(() => {
+    touch = new FakeTouch();
+    control = new Control(
+      driver,
+      DISPLAY,
+      { ...DEFAULT_SETTINGS, inputMode: 'touch' },
+      { moved: () => {}, send: (m) => sent.push(m) },
+      () => time,
+      () => touch,
+    );
+    control.begin();
+    control.message({ k: 'view', w: 800, h: 450, ratio: 2 });
+    control.message({ k: 'start', ...totals() });
+    control.message({ k: 'zoom', z: 2 });
+    touch.log.length = 0;
+    driver.log.length = 0;
+  });
+
+  it('puts fingers where they are in the area, and leaves the mouse alone', () => {
+    const { area } = control;
+    contacts([finger(1, 0, 0), finger(2, 1, 0.5)]);
+    expect(touch.log).toHaveLength(1);
+    const [a, b] = touch.log[0]!.fingers;
+    expect(a).toMatchObject({ id: 1, x: 1000 + area.x, y: area.y });
+    expect(b!.x).toBeCloseTo(1000 + area.x + 800);
+    press(true);
+    expect(driver.log).toEqual([]);
+  });
+
+  it('draws the whole path of the pen', () => {
+    contacts([], [pen(0.1, 0.2), pen(0.2, 0.4)]);
+    expect(touch.log.map((l) => l.pen!.pressure)).toEqual([0.2, 0.4]);
+    expect(touch.log[0]!.pen).toMatchObject({ tiltX: 10, tiltY: -5, contact: true });
+  });
+
+  it('ignores states that arrive late or before the start', () => {
+    contacts([]);
+    control.message({ k: 'touch', s: s - 1, f: [finger(1, 0, 0)], n: [] });
+    expect(touch.log).toEqual([{ fingers: [], pen: null }]);
+    control.begin();
+    touch.log.length = 0;
+    contacts([finger(1, 0, 0)]);
+    expect(touch.log).toEqual([]);
+  });
+
+  it.each([
+    ['silence', () => ((time = SILENCE_MS + 1), control.tick())],
+    ['a pause', () => control.setPaused(true)],
+    ['the end', () => control.end()],
+    ['the other mode', () => control.setSettings(DEFAULT_SETTINGS)],
+    ['another display', () => control.setDisplay(DISPLAY)],
+  ])('lifts everything on %s', (_name, stop) => {
+    contacts([finger(1, 0, 0)], [pen(0.1, 0.5)]);
+    stop();
+    expect(touch.log.at(-1)).toEqual({ fingers: [], pen: null });
+  });
+
+  it('touches nothing while paused', () => {
+    control.setPaused(true);
+    touch.log.length = 0;
+    contacts([finger(1, 0, 0)]);
+    expect(touch.log).toEqual([]);
+  });
+
+  it('moves the area without the cursor, the picture going with the finger', () => {
+    const before = control.area;
+    motion({ tx: -0.1 });
+    expect(control.area.x - before.x).toBeCloseTo(before.width / 10);
+    motion({ tx: 100 });
+    expect(control.area.x).toBe(0);
+    expect(driver.log).toEqual([]);
+  });
+
+  it('goes on from the real cursor when the mouse comes back', () => {
+    motion({ tx: 100 });
+    control.setSettings(DEFAULT_SETTINGS);
+    const { area } = control;
+    expect(area.x + area.width).toBeGreaterThan(800);
+    motion({ tx: 100.1 });
+    expect(driver.at.x).toBeGreaterThan(1800);
   });
 });
