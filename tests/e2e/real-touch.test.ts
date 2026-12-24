@@ -110,12 +110,16 @@ describe.skipIf(!allowed || process.platform !== 'win32')('touch and pen of Wind
   });
 
   it('touches again after the pen', async () => {
-    // Windows ignores fingers for a moment after the pen: they are taken for the hand.
+    // Windows ignores fingers for up to a second after the pen: they are taken for the hand.
+    // Nothing tells when that ends, and taps without a pause seem to prolong it.
+    const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
     const before = (await seen('touch')).length;
     let id = 10;
     await eventually(
       async () => {
+        await pause(1000);
         touch.update([finger(++id, 300)], null);
+        await pause(200);
         const down = (await seen('touch')).length > before;
         touch.update([], null);
         return down;

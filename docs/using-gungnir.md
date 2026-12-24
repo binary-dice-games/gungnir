@@ -86,6 +86,8 @@ The window on the computer has all of them, the phone's gear those that concern 
   motion sensors for the page in the browser's settings.
 - **Windows does not react to clicks in one program:** programs run as administrator accept input
   only from others that are too.
+- **Windows ignores a finger right after the pen:** it takes it for the hand that draws. Wait a
+  second.
 - **Linux:** needs an X11 session, not Wayland.
 - **macOS:** allow gungnir under Accessibility and Screen Recording in System Settings, then start
   it again.
