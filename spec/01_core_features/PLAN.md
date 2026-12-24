@@ -167,7 +167,9 @@ the tablet layout on the page.
 messages, everything that lifts), `phone_page` (fingers, pen, moving the area, tablet layout),
 `real_touch` (the system's real input; only with `GUNGNIR_REAL_INPUT`, which CI sets). By hand:
 `docs/manual-testing.md` 19 to 25.
-**Result:** RESULT_HERE
+**Result:** done except by hand. On CI's machines real Windows delivered two fingers and a pen with
+pressure and tilt to a page, and Linux took the virtual devices for a touch screen and a tablet. After
+the pen, Windows ignores fingers for a moment, which suits a resting hand. macOS code never ran.
 
 ## Completion Criteria
 

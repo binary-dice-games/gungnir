@@ -109,7 +109,27 @@ describe.skipIf(!allowed || process.platform !== 'win32')('touch and pen of Wind
     );
   });
 
-  it('touches again right after the pen', twoFingers);
+  it('touches again after the pen', async () => {
+    // Windows ignores fingers for a moment after the pen: they are taken for the hand.
+    const before = (await seen('touch')).length;
+    let id = 10;
+    await eventually(
+      async () => {
+        touch.update([finger(++id, 300)], null);
+        const down = (await seen('touch')).length > before;
+        touch.update([], null);
+        return down;
+      },
+      Boolean,
+      'a finger after the pen',
+    );
+    await eventually(
+      () => seen('touch'),
+      (all) => all.at(-1)?.type === 'pointerup',
+      'the lift',
+    );
+    await twoFingers();
+  });
 });
 
 describe.skipIf(!allowed || process.platform !== 'linux')('touch and pen of Linux', () => {
