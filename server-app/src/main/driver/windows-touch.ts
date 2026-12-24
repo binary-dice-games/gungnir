@@ -111,9 +111,24 @@ export function windowsTouch(): TouchDriver {
     'void * __stdcall CreateSyntheticPointerDevice(uint32 type, uint32 maxCount, uint32 mode)',
   );
   const destroyDevice = user32.func('void __stdcall DestroySyntheticPointerDevice(void *device)');
-  const inject = user32.func(
+  const injectInput = user32.func(
     'bool __stdcall InjectSyntheticPointerInput(void *device, const void *info, uint32 count)',
   );
+  const lastError = koffi.load('kernel32.dll').func('uint32 __stdcall GetLastError()');
+  let refused = 0;
+  /** Passes on `count` structures. Windows refuses them, for example, over its lock screen. */
+  const inject = (device: unknown, info: Buffer, count: number): boolean => {
+    if (injectInput(device, info, count)) {
+      refused = 0;
+      return true;
+    }
+    const error = lastError() as number;
+    if (error !== refused) {
+      refused = error;
+      console.warn(`Windows refused touch or pen input (error ${error})`);
+    }
+    return false;
+  };
   const metric = user32.func('int __stdcall GetSystemMetrics(int index)');
   const touch: unknown = createDevice(PT_TOUCH, MAX_FINGERS, FEEDBACK_DEFAULT);
   const pen: unknown = createDevice(PT_PEN, 1, FEEDBACK_DEFAULT);

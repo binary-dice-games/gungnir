@@ -5,6 +5,8 @@ gungnir_add_test(gestures tests/unit/gestures.test.ts)
 gungnir_add_test(contacts tests/unit/contacts.test.ts)
 gungnir_add_test(touch_drivers tests/unit/touch-drivers.test.ts)
 gungnir_add_test(real_touch tests/e2e/real-touch.test.ts PROJECT e2e)
+# Other tests' windows would take its touches.
+set_tests_properties(real_touch PROPERTIES RUN_SERIAL TRUE)
 gungnir_add_test(pointer_model tests/unit/pointer-model.test.ts)
 gungnir_add_test(input_coordinates tests/unit/input-coordinates.test.ts)
 gungnir_add_test(control tests/unit/control.test.ts)

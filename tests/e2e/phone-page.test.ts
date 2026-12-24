@@ -11,7 +11,7 @@ describe.skipIf(!canRunApp)('the phone page', () => {
   let browser: Browser;
   let phone: TestPhone;
   let width: number;
-  let screenSize: Size;
+  let picture: Size;
 
   beforeAll(async () => {
     [app, browser] = await Promise.all([TestApp.launch(), launchChrome()]);
@@ -19,7 +19,7 @@ describe.skipIf(!canRunApp)('the phone page', () => {
     await phone.page.locator('#go').click();
     await (await app.page('control')).locator('#allow').click();
     // A picture on the whole screen whose colours tell the place.
-    screenSize = await app.electron.evaluate(async ({ BrowserWindow, screen }) => {
+    picture = await app.electron.evaluate(async ({ BrowserWindow, screen }) => {
       const picture = new BrowserWindow({
         ...screen.getPrimaryDisplay().bounds,
         frame: false,
@@ -29,7 +29,8 @@ describe.skipIf(!canRunApp)('the phone page', () => {
         '<body style="margin:0;height:100vh;background:linear-gradient(#0000,#0f0),' +
         'linear-gradient(90deg,#000,#f00);background-blend-mode:screen">';
       await picture.loadURL(`data:text/html,${encodeURIComponent(html)}`);
-      return screen.getPrimaryDisplay().bounds;
+      // Not the display's: Windows keeps the window off the taskbar.
+      return picture.getContentBounds();
     });
     await eventually(
       () => phone.videoWidth(),
@@ -73,8 +74,8 @@ describe.skipIf(!canRunApp)('the phone page', () => {
       async () => {
         const [a, colors] = await Promise.all([app.area(), phone.colors(places)]);
         return colors.map(([r, g], i) => [
-          Math.round(r! - (255 * (a.x + places[i]![0] * a.width)) / screenSize.width),
-          Math.round(g! - (255 * (a.y + places[i]![1] * a.height)) / screenSize.height),
+          Math.round(r! - (255 * (a.x + places[i]![0] * a.width)) / picture.width),
+          Math.round(g! - (255 * (a.y + places[i]![1] * a.height)) / picture.height),
         ]);
       },
       (errors) => errors.flat().every((e) => Math.abs(e) < 12),

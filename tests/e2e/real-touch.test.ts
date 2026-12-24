@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { closeSync, constants, openSync, readFileSync, readSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { TouchDriver } from '../../server-app/src/main/driver/touch';
+import type { FingerAt, TouchDriver } from '../../server-app/src/main/driver/touch';
 import { PEN_NAME, TOUCH_NAME, uinputTouch } from '../../server-app/src/main/driver/uinput';
 import { windowsTouch } from '../../server-app/src/main/driver/windows-touch';
 import { TestApp, eventually } from '../support/gungnir-app';
@@ -28,6 +28,7 @@ interface Seen {
 describe.skipIf(!allowed || process.platform !== 'win32')('touch and pen of Windows', () => {
   let app: TestApp;
   let touch: TouchDriver;
+  let timer: ReturnType<typeof setInterval>;
 
   beforeAll(async () => {
     app = await TestApp.launch();
@@ -48,8 +49,11 @@ describe.skipIf(!allowed || process.platform !== 'win32')('touch and pen of Wind
       (globalThis as unknown as { pad: Electron.BrowserWindow }).pad = pad;
     });
     touch = windowsTouch();
+    // As the app does.
+    timer = setInterval(() => touch.refresh(), 50);
   });
   afterAll(async () => {
+    clearInterval(timer);
     touch?.close();
     await app?.close();
   });
@@ -59,6 +63,31 @@ describe.skipIf(!allowed || process.platform !== 'win32')('touch and pen of Wind
       const all = (await pad.webContents.executeJavaScript('seen')) as Seen[];
       return all.filter((e) => e.pointer === name);
     }, pointer);
+
+  const finger = (id: number, x: number): FingerAt => ({ id, x, y: 300, pressure: 0.5 });
+  const count = (all: Seen[], type: string): number => all.filter((e) => e.type === type).length;
+  const twoFingers = async (): Promise<void> => {
+    const before = await seen('touch');
+    const since = async (): Promise<Seen[]> => (await seen('touch')).slice(before.length);
+    touch.update([finger(1, 300)], null);
+    touch.update([finger(1, 300), finger(2, 500)], null);
+    await eventually(since, (all) => count(all, 'pointerdown') === 2, 'two fingers');
+    touch.update([finger(1, 300), finger(2, 600)], null);
+    const moved = await eventually(
+      since,
+      (all) => all.some((e) => e.type === 'pointermove' && Math.abs(e.x - 600) < 3),
+      'the movement',
+    );
+    expect(new Set(moved.map((e) => e.id)).size).toBe(2);
+    // Longer than Windows waits for news of a contact.
+    const end = Date.now() + 600;
+    await eventually(async () => Date.now() > end, Boolean, 'some time');
+    expect(count(await since(), 'pointerup') + count(await since(), 'pointercancel')).toBe(0);
+    touch.update([], null);
+    await eventually(since, (all) => count(all, 'pointerup') === 2, 'the lifts');
+  };
+
+  it('touches with two fingers', twoFingers);
 
   it('draws with pressure and tilt', async () => {
     touch.update([], { ...PEN, x: 300, y: 300, pressure: 0, contact: false });
@@ -80,28 +109,7 @@ describe.skipIf(!allowed || process.platform !== 'win32')('touch and pen of Wind
     );
   });
 
-  it('touches with two fingers', async () => {
-    touch.update([{ id: 1, x: 300, y: 300, pressure: 0.5 }], null);
-    touch.update(
-      [
-        { id: 1, x: 300, y: 300, pressure: 0.5 },
-        { id: 2, x: 500, y: 300, pressure: 0.5 },
-      ],
-      null,
-    );
-    const down = await eventually(
-      () => seen('touch'),
-      (all) => all.filter((e) => e.type === 'pointerdown').length === 2,
-      'two fingers',
-    );
-    expect(new Set(down.map((e) => e.id)).size).toBe(2);
-    touch.update([], null);
-    await eventually(
-      () => seen('touch'),
-      (all) => all.filter((e) => e.type === 'pointerup').length === 2,
-      'the lifts',
-    );
-  });
+  it('touches again right after the pen', twoFingers);
 });
 
 describe.skipIf(!allowed || process.platform !== 'linux')('touch and pen of Linux', () => {
