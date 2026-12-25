@@ -24,17 +24,23 @@ disconnect** forgets it and makes a new code.
 
 | On the phone | On the computer |
 |---|---|
-| Turn it | The cursor moves, and the outlined area with it |
-| Right thumb on the video | The area stands still and the cursor moves inside it |
-| Left thumb on **Left** or **Right** | The mouse buttons; hold to drag or draw |
+| Turn it | The cursor moves inside the outlined area, which stands still |
+| Hold **Move the area** and turn it | The area moves, and the cursor with it |
+| Tap the video | Click; tap twice for a double click |
+| Slide on the video | Drag or draw. Turning does nothing meanwhile |
+| Tap with a second finger while the first one rests | Right click |
+| Hold **Move the area** and turn it while sliding | Drag or draw across the whole screen |
 | Slider at the left edge | Zoom; tap it twice to switch between two levels |
 | Gear | Settings of the phone |
+
+The cursor stops at the edges of the area. When your wrist is turned too far, turn on against an edge
+and back: the cursor follows from there.
 
 On a tablet the controls are in the lower corner, where the thumb is.
 
 ## Touch and pen
 
-Tap **Mouse / Touch, pen** above the buttons. What touches the video now touches the computer at that
+Tap **Mouse / Touch, pen** above **Move the area**. What touches the video now touches the computer at that
 place: several fingers, or a pen with pressure, tilt, side button and eraser.
 
 Hold **Move the area** to go elsewhere: turn the phone, or drag the video with another finger. The
@@ -70,8 +76,8 @@ for half a second.
 The window on the computer has all of them, the phone's gear those that concern the phone.
 
 - **The phone or tablet works as:** a mouse, or a touch screen and pen.
-- **Aim also while touching:** the gyroscope keeps working under the thumb, for long distances.
-- **The thumb works like a touch screen:** the cursor jumps under the thumb.
+- **Turning also moves the cursor while touching:** the gyroscope keeps working under the finger.
+- **The finger works like a touch screen:** the cursor jumps under the finger.
 - **Degrees across the screen:** fewer degrees, faster aim.
 - **Quick or smooth aim:** lower values are smoother and slower to follow.
 - **Dead zone for tremor:** rotation slower than this does nothing.

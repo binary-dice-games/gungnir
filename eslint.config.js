@@ -8,6 +8,7 @@ export default tseslint.config(
       'node_modules/',
       'build/',
       'site/',
+      'site-archive/',
       '**/dist/',
       '**/release/',
       'spikes/',

@@ -23,6 +23,8 @@ describe('messages of the phone', () => {
       px: 0.2,
       py: 1,
     });
+    expect(cleanInput({ k: 'motion', ...totals, mv: true })).toMatchObject({ mv: true });
+    expect(cleanInput({ k: 'motion', ...totals, mv: 1 })).toEqual({ k: 'motion', ...totals });
     expect(cleanInput({ k: 'button', b: 1, d: true, ...totals })).toMatchObject({ b: 1, d: true });
     const touch = { k: 'touch', s: 4, f: [finger], n: [pen, pen] };
     expect(cleanInput({ ...touch, f: [{ ...finger, evil: 1 }], evil: 1 })).toEqual(touch);

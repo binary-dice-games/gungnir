@@ -171,6 +171,15 @@ messages, everything that lifts), `phone_page` (fingers, pen, moving the area, t
 pressure and tilt to a page, and Linux took the virtual devices for a touch screen and a tablet. After
 the pen, Windows ignores fingers for up to a second, which suits a resting hand. macOS code never ran.
 
+## 13. Clicking on the view
+
+**Goal:** a mouse mode with the layout of the touch mode, without buttons for clicks (DESIGN 4.2).
+**Deliverables:** clicks by finger in `Gestures`, an area that stands still in `PointerModel`, **Move
+the area** in both modes, protocol 2 with the old page in `site-archive/v1`.
+**Tests:** `gestures`, `pointer_model`, `control`, `protocol`, `phone_page`. By hand:
+`docs/manual-testing.md` 8 to 11.
+**Result:** done except by hand.
+
 ## Completion Criteria
 
 - On Windows, macOS and Linux X11, with an iPhone and an Android phone, a person goes from

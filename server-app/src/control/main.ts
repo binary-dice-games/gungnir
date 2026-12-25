@@ -25,10 +25,10 @@ const FIELDS: Field[] = [
     ],
   },
   { key: 'outline', text: 'Show the area on this screen', kind: 'switch' },
-  { key: 'aimWhileTouching', text: 'Aim also while touching the phone', kind: 'switch' },
+  { key: 'aimWhileTouching', text: 'Turning also moves the cursor while touching', kind: 'switch' },
   {
     key: 'touchStyle',
-    text: 'The thumb works like',
+    text: 'The finger works like',
     kind: 'choice',
     choices: [
       ['touchpad', 'a touchpad'],

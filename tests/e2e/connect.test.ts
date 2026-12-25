@@ -24,9 +24,9 @@ describe.skipIf(!canRunApp)('connecting a phone', () => {
   const text = (selector: string): Promise<string | null> =>
     phone.page.locator(selector).textContent();
   const visible = (selector: string): Promise<boolean> => phone.page.locator(selector).isVisible();
-  /** The left button of the phone pressed until the computer has it. */
+  /** A finger on the phone's view until the computer has the press. */
   const press = async (): Promise<void> => {
-    await phone.down(9, await phone.point('left'));
+    await phone.down(9, await phone.point('view'));
     await eventually(
       () => app.driver(),
       (d) => d.held[0],
@@ -143,7 +143,7 @@ describe.skipIf(!canRunApp)('connecting a phone', () => {
     );
     const before = (await app.driver()).log.length;
     await phone.up(9);
-    await phone.down(9, await phone.point('left'));
+    await phone.down(9, await phone.point('view'));
     await phone.up(9);
     await phone.turn(60, 0, 300);
     expect((await app.driver()).log.length).toBe(before);

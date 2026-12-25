@@ -142,7 +142,7 @@ export class Control {
         this.apply(m);
         break;
       case 'button':
-        // The movement up to the press first, so a line starts where the thumb was.
+        // The movement up to the press first, so a line starts where the finger was.
         this.apply(m);
         if (!this.isPaused && this.last && this.settings.inputMode === 'mouse') {
           this.button(m.b, m.d);
@@ -210,7 +210,7 @@ export class Control {
   /** In touch mode the model's cursor is the centre of the area; the system's stays where it is. */
   private centre(): void {
     if (this.touch) {
-      this.model.pan(0, 0);
+      this.model.centre();
     }
   }
 
@@ -279,7 +279,7 @@ export class Control {
     const [ax, ay] = [m.ax - last.ax, m.ay - last.ay];
     if (ax !== 0 || ay !== 0) {
       const speed = (this.display.size.width / settings.aimDegrees) * model.zoom ** ZOOM_SLOWDOWN;
-      if (touch) {
+      if (touch || m.mv) {
         model.pan(ax * speed, ay * speed);
       } else {
         model.aim(ax * speed, ay * speed);

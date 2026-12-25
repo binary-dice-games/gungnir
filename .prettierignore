@@ -2,6 +2,7 @@ node_modules/
 build/
 dist/
 release/
+site-archive/
 
 package-lock.json
 spec/

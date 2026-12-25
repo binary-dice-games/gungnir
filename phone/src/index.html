@@ -121,12 +121,6 @@
           height: min(440px, 62vh);
         }
       }
-      #right {
-        flex: 1;
-      }
-      #left {
-        flex: 1.6;
-      }
       .button.held {
         background: #ff8c1a;
         color: #101418;
@@ -255,9 +249,7 @@
               <span id="mode-mouse">Mouse</span>
               <span id="mode-touch">Touch, pen</span>
             </div>
-            <div class="button" id="move" hidden>Move the area</div>
-            <div class="button" id="right">Right</div>
-            <div class="button" id="left">Left</div>
+            <div class="button" id="move">Move the area</div>
           </div>
         </div>
         <div id="view">
@@ -282,9 +274,12 @@
             <option value="touch">touch screen and pen</option>
           </select></label
         >
-        <label>Aim also while touching <input type="checkbox" id="set-aimWhileTouching" /></label>
         <label
-          >The thumb works like
+          >Turning also moves the cursor while touching
+          <input type="checkbox" id="set-aimWhileTouching"
+        /></label>
+        <label
+          >The finger works like
           <select id="set-touchStyle">
             <option value="touchpad">a touchpad</option>
             <option value="direct">a touch screen</option>

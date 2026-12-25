@@ -17,12 +17,14 @@ export interface Totals {
   /** Aim, in degrees to the right and down. */
   ax: number;
   ay: number;
-  /** Thumb, in widths and heights of the view. */
+  /** Finger, in widths and heights of the view. */
   tx: number;
   ty: number;
-  /** With direct touch: where the thumb is, 0 to 1 of the view. */
+  /** With direct touch: where the finger is, 0 to 1 of the view. */
   px?: number;
   py?: number;
+  /** "Move the area" is held: the aim moves the area and the cursor with it. */
+  mv?: true;
 }
 
 export type Input =
@@ -50,14 +52,14 @@ const within = (v: unknown, lo: number, hi: number): v is number =>
   isNumber(v) && v >= lo && v <= hi;
 
 function totals(m: Record<string, unknown>): Totals | null {
-  const { s, ax, ay, tx, ty, px, py } = m;
+  const { s, ax, ay, tx, ty, px, py, mv } = m;
   if (
     !within(s, 0, Number.MAX_SAFE_INTEGER) ||
     ![ax, ay, tx, ty].every((v) => within(v, -1e9, 1e9))
   ) {
     return null;
   }
-  const out = { s, ax, ay, tx, ty } as Totals;
+  const out = { s, ax, ay, tx, ty, ...(mv === true ? { mv } : {}) } as Totals;
   return within(px, 0, 1) && within(py, 0, 1) ? { ...out, px, py } : out;
 }
 

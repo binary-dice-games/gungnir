@@ -7,7 +7,7 @@
 export interface Settings {
   /** The phone moves the mouse, or its fingers and pen are those of the computer. */
   inputMode: 'mouse' | 'touch';
-  /** Rotation also moves the cursor while the thumb is on the view or a button is held. */
+  /** Rotation also moves the cursor while a finger is on the view. */
   aimWhileTouching: boolean;
   touchStyle: 'touchpad' | 'direct';
   /** Zoom at the right edge, for left-handed people. */

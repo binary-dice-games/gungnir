@@ -35,7 +35,7 @@ describe.skipIf(!canRunApp)('connecting online', () => {
   const allowed = (): Promise<void> => phone.page.locator('#marker').waitFor();
   const click = async (): Promise<void> => {
     const before = (await app.driver()).log.length;
-    await phone.down(1, await phone.point('left'));
+    await phone.down(1, await phone.point('view'));
     await phone.up(1);
     await eventually(
       () => app.driver(),

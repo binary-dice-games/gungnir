@@ -110,27 +110,67 @@ describe.skipIf(!canRunApp)('the phone page', () => {
     expect(after.y).toBe(before.y);
   });
 
-  it('draws while a button is held', async () => {
-    const start = await phone.point('view', 0.3, 0.3);
-    await phone.down(1, start);
-    await phone.down(2, await phone.point('left'));
-    await phone.move(1, { x: start.x, y: start.y + 60 });
-    await phone.up(2);
-    await phone.up(1);
+  /** What the computer's buttons and cursor did since `from`, once `last` was the latest. */
+  const logSince = async (from: number, last: string): Promise<string[]> => {
     const { log } = await eventually(
       () => app.driver(),
-      (d) => d.log.includes('left up'),
-      'the release',
+      (d) => d.log.length > from && d.log.at(-1) === last,
+      last,
     );
-    const line = log.slice(log.lastIndexOf('left down'), log.lastIndexOf('left up'));
-    expect(line.length).toBeGreaterThan(1);
-    await phone.down(2, await phone.point('right'));
-    await phone.up(2);
+    return log.slice(from);
+  };
+  const tap = async (finger: number): Promise<void> => {
+    await phone.down(finger, await phone.point('view'));
+    await phone.up(finger);
+  };
+
+  it('draws with a finger', async () => {
+    const from = (await app.driver()).log.length;
+    const start = await phone.point('view', 0.3, 0.3);
+    await phone.down(1, start);
+    await phone.move(1, { x: start.x, y: start.y + 60 });
+    await phone.up(1);
+    const line = await logSince(from, 'left up');
+    expect(line[0]).toBe('left down');
+    expect(line.length).toBeGreaterThan(2);
+  });
+
+  it('presses under a finger that rests', async () => {
+    await phone.down(1, await phone.point('view'));
     await eventually(
       () => app.driver(),
-      (d) => d.log.at(-1) === 'right up',
-      'the right click',
+      (d) => d.held[0],
+      'the press',
     );
+    await phone.up(1);
+    await eventually(
+      () => app.driver(),
+      (d) => !d.held[0],
+      'the release',
+    );
+  });
+
+  it('clicks twice with two taps, at the same place', async () => {
+    const from = (await app.driver()).log.length;
+    await tap(1);
+    await tap(1);
+    await eventually(
+      () => app.driver(),
+      (d) => d.log.length >= from + 4,
+      'both clicks',
+    );
+    const click = ['left down', 'left up'];
+    expect((await app.driver()).log.slice(from)).toEqual([...click, ...click]);
+  });
+
+  it('clicks right with a second finger', async () => {
+    const from = (await app.driver()).log.length;
+    await phone.down(1, await phone.point('view', 0.4));
+    await phone.down(2, await phone.point('view', 0.6));
+    await phone.up(2);
+    await phone.up(1);
+    // On a slow computer the first finger counts as resting before the second one lands.
+    expect((await logSince(from, 'right up')).slice(-2)).toEqual(['right down', 'right up']);
   });
 
   it('zooms with the slider: a smaller area, the same video size', async () => {
@@ -159,7 +199,8 @@ describe.skipIf(!canRunApp)('the phone page', () => {
     expect(Math.abs(box!.height - area.height - 6)).toBeLessThan(1);
   });
 
-  it('aims by turning, and the area comes along', async () => {
+  it('aims by turning, inside the area', async () => {
+    const area = await app.area();
     await phone.turn(5, 0, 200);
     const before = await rest();
     await phone.turn(20, 0, 400);
@@ -168,6 +209,26 @@ describe.skipIf(!canRunApp)('the phone page', () => {
     expect(Math.abs(right.y - before.y)).toBeLessThan(10);
     await phone.turn(0, 20, 300);
     expect((await rest()).y - right.y).toBeLessThan(-20);
+    expect(await app.area()).toEqual(area);
+  });
+
+  it('moves the area by turning while "Move the area" is held, also during a drag', async () => {
+    const view = await phone.point('view', 0.4);
+    await phone.down(1, view);
+    await phone.move(1, { x: view.x + 20, y: view.y });
+    const before = await rest();
+    const area = await app.area();
+    await phone.down(2, await phone.point('move'));
+    await phone.turn(-20, 0, 400);
+    const after = await rest();
+    const moved = (await app.area()).x - area.x;
+    expect(moved).toBeLessThan(-40);
+    expect(Math.abs(after.x - before.x - moved)).toBeLessThan(2);
+    expect((await app.driver()).held[0]).toBe(true);
+    await phone.up(2);
+    await phone.turn(-20, 0, 200);
+    expect(await rest()).toEqual(after);
+    await phone.up(1);
     await showsArea();
   });
 
@@ -208,8 +269,8 @@ describe.skipIf(!canRunApp)('the phone page', () => {
 
   it('mirrors the layout', async () => {
     await setting('mirror', true);
-    expect((await phone.point('zoom')).x).toBeGreaterThan((await phone.point('left')).x);
-    expect((await phone.point('left')).x).toBeGreaterThan((await phone.point('view')).x);
+    expect((await phone.point('zoom')).x).toBeGreaterThan((await phone.point('move')).x);
+    expect((await phone.point('move')).x).toBeGreaterThan((await phone.point('view')).x);
     await setting('mirror', false);
   });
 
@@ -225,12 +286,11 @@ describe.skipIf(!canRunApp)('the phone page', () => {
     const mode = async (name: 'mouse' | 'touch'): Promise<void> => {
       await phone.down(5, await phone.point('mode'));
       await phone.up(5);
-      await phone.page.locator(name === 'touch' ? '#move' : '#left').waitFor();
+      await phone.page.locator(`#mode-${name}.on`).waitFor();
     };
 
     it('is chosen with the button, which the settings follow', async () => {
       await mode('touch');
-      expect(await phone.page.locator('#left').isVisible()).toBe(false);
       expect(await phone.page.locator('#marker').isVisible()).toBe(false);
       const control = await app.page('control');
       expect(await control.locator('#set-inputMode').inputValue()).toBe('touch');
@@ -333,7 +393,7 @@ describe.skipIf(!canRunApp)('the phone page', () => {
   it('has its controls in reach of the thumbs on a tablet', async () => {
     const [width, height] = [1280, 800];
     await phone.page.setViewportSize({ width, height });
-    for (const id of ['zoom', 'mode', 'left', 'right']) {
+    for (const id of ['zoom', 'mode', 'move']) {
       const b = (await phone.page.locator(`#${id}`).boundingBox())!;
       expect(b.x + b.width, id).toBeLessThan(230);
       expect(b.y, id).toBeGreaterThan(height / 4);
@@ -346,7 +406,7 @@ describe.skipIf(!canRunApp)('the phone page', () => {
   });
 
   it('lets go and asks to be turned in portrait', async () => {
-    await phone.down(2, await phone.point('left'));
+    await phone.down(2, await phone.point('view'));
     await eventually(
       () => app.driver(),
       (d) => d.held[0],

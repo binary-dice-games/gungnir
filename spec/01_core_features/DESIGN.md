@@ -6,9 +6,9 @@ an Android phone (section 10); they are settings or constants that may still cha
 ## 1. Purpose and scope
 
 The **server**, a desktop app on the computer, lets a phone's browser control the computer's
-cursor. The phone's rotation moves the cursor and the **area**, a rectangle of the computer's
-screen that is streamed to the phone. Touching the phone's screen moves the cursor precisely
-inside the area. The main use is drawing in inksplat or any other program.
+cursor. The phone's rotation moves the cursor inside the **area**, a rectangle of the computer's
+screen that is streamed to the phone, or the area itself while a button is held. Touching the
+phone's screen clicks, drags and draws. The main use is drawing in inksplat or any other program.
 
 The phone or tablet can also be the computer's touch screen and pen (section 4.5), for computers
 that have none. "Phone" means both kinds of device in this document.
@@ -20,7 +20,8 @@ sound, use away from the computer's local network.
 
 ## 2. Design goals
 
-1. **Precise lines.** Nothing but the drawing thumb moves the cursor while drawing.
+1. **Precise lines.** Nothing but the drawing finger moves the cursor while drawing, unless the
+   person holds **Move the area**.
 2. **Immediate.** Targets on a normal Wi-Fi network: phone input to cursor under 20 ms, screen
    change to phone under 100 ms *(tune)*.
 3. **Usable without looking at the phone's controls.** Each thumb has one side and few targets.
@@ -36,8 +37,8 @@ sound, use away from the computer's local network.
 | **Area** | The captured rectangle of the display, streamed to the phone |
 | **View** | The part of the phone's screen that shows the area |
 | **Strip** | The control column beside the view |
-| **Aim** | Moving cursor and area by rotating the phone |
-| **Fine** | Moving the cursor with the thumb on the view |
+| **Aim** | Moving the cursor, or the area, by rotating the phone |
+| **Fine** | Moving the cursor with a finger on the view |
 | **Zoom** | Largest area width divided by current area width; 1 is the largest area |
 
 ## 4. Phone interaction
@@ -46,20 +47,20 @@ sound, use away from the computer's local network.
 
 ```
 ┌──────┬─────────┬─────────────────────────────────────┐
-│      │         │                                     │
-│  ↑   │  RIGHT  │                                     │
-│  in  │  click  │               VIEW                  │
+│      │  Mouse  │                                     │
+│  ↑   │  Touch  │                                     │
+│  in  ├─────────┤               VIEW                  │
 │      │         │        (the streamed area)          │
-│ zoom ├─────────┤                                     │
-│      │         │   right thumb: move the cursor      │
-│  out │  LEFT   │                                     │
-│  ↓   │  click  │                                     │
+│ zoom │  MOVE   │                                     │
+│      │  THE    │   right thumb: click, drag, draw    │
+│  out │  AREA   │                                     │
+│  ↓   │         │                                     │
 │      │         │                                     │
 └──────┴─────────┴─────────────────────────────────────┘
 ```
 
 - The strip has two columns: the zoom slider at the outer edge, over the full height, and beside
-  it the two buttons, one above the other, the left button below.
+  it the switch of section 4.5 and **Move the area**. Both modes have the same controls.
 - The strip is beside the view, not over it: controls and left thumb hide nothing of the area.
 - The area has the aspect ratio of the **view**, not of the whole phone screen. On a 19.5:9
   phone a strip of 18% of the width leaves a 16:9 view, so zoom 1 shows a whole 16:9 monitor.
@@ -67,38 +68,43 @@ sound, use away from the computer's local network.
   wide *(tune)*. Both stay clear of the notch (safe area insets).
 - The zoom column is where phones detect the "back" swipe: the page prevents the browser's own
   touch gestures and keeps no history entry to go back to.
-- A touch belongs to the control where it began until it ends: sliding off the left button does
-  not release it.
+- A touch belongs to the control where it began until it ends: sliding off **Move the area**
+  does not release it.
 - A setting mirrors the layout for left-handed people (zoom at the right edge). Both
   landscape rotations work; motion is converted to screen axes with the current screen angle.
 - Held in portrait, the page asks to turn the phone and sends no input. Where the browser allows
   it, the page goes full screen and locks landscape; iPhones do not allow the lock.
 
-### 4.2 Moving the cursor
+### 4.2 Moving the cursor and clicking
 
-| Right thumb | Left button | Rotation | Right thumb's movement |
+| Finger on the view | Move the area | Rotation | The finger's movement |
 |---|---|---|---|
-| Up | Up | Moves cursor and area (**aim**) | - |
-| Down | Up | Ignored | Moves the cursor (**fine**), no click |
-| Down | Held | Ignored | Drags, i.e. draws |
-| Up | Held | Ignored | - |
+| No | Up | Moves the cursor (**aim**); the area stands still | - |
+| No | Held | Moves the area, the cursor with it | - |
+| Yes | Up | Ignored | Drags, i.e. draws (**fine**) |
+| Yes | Held | Moves the area, the cursor with it | Drags, i.e. draws |
 
-- **Aim while touching** is a setting, off by default: rotation then moves cursor and area also
-  while the thumb is on the view or a button is held, so a line can cross the whole screen. The
-  thumb is then no clutch; the display's edges take its place, because movement against them is
-  dropped.
-- **The thumb is the clutch.** Resting it on the view freezes the area. To re-centre the wrist:
-  touch, turn back, lift. No extra button is needed.
-- **The thumb works as on a touchpad**: the cursor moves by the thumb's travel
-  instead of jumping under it. The thumb need not cover the target, and lifting and touching
+- **The area moves only while "Move the area" is held.** Otherwise the cursor stops at its edges,
+  whether rotation or a finger moves it. While the area moves, the cursor keeps its place in the
+  view; with a finger down that makes a drag or a line as long as the display.
+- **The edges are the clutch:** movement against them is dropped, so turning on and back re-centres
+  the wrist.
+- **A finger is the left button.** A tap clicks, two taps double click. The press is sent once the
+  finger has moved 5 pixels, rested for 200 ms or lifted *(tune)*, because until then it may become
+  a right click. The line still starts where the finger went down.
+- **A second finger is the right button**, as long as the first one has not moved. If the first one
+  rested long enough to press the left button, that is let go first. During a drag, other
+  fingers do nothing.
+- **The finger works as on a touchpad**: the cursor moves by the finger's travel
+  instead of jumping under it. The finger need not cover the target, and lifting and touching
   again continues from the same place. The gain is 1 in the view: the cursor moves as far on the
-  view as the thumb does, so zoom alone sets the precision. **Direct touch** (the cursor goes to
-  the thumb) is a setting.
-- **At the edge of the area** while the thumb is down, the area scrolls just enough to keep the
-  cursor inside, so a line can be longer than the area.
-- After the thumb lifts, aiming fades in over 150 ms *(tune)* without a jump.
-- Pressing a button jolts the phone. A press while aiming undoes the rotation of the last 80 ms
-  *(tune)* before it freezes the area.
+  view as the finger does, so zoom alone sets the precision. **Direct touch** (the cursor goes to
+  the finger) is a setting.
+- **Aim while touching** is a setting, off by default: rotation then moves the cursor also while a
+  finger is on the view.
+- After the finger lifts, aiming fades in over 150 ms *(tune)* without a jump; after a tap it first
+  waits 300 ms *(tune)*, so that both clicks of a double click hit the same place.
+- Touching jolts the phone. A touch while aiming undoes the rotation of the last 80 ms *(tune)*.
 
 ### 4.3 The outline on the computer
 
@@ -117,7 +123,7 @@ out.
 - Zoom keeps the cursor at the same place of the view, except where the area meets the
   display's edge.
 - **A double tap switches between the last two levels**, an overview and a detail level.
-- Aiming goes on while zooming: zoom out, swing over, zoom in is one movement.
+- Aiming goes on while zooming.
 - Zooming is ignored while a button is held.
 - Aim speed follows the area: at higher zoom the same rotation moves the cursor less
   (proportional to `zoom^-0.5`, *tune*).
@@ -127,7 +133,7 @@ thumb is one centimetre on the monitor. More zoom is finer than a hand at the mo
 
 ### 4.5 Touch and pen
 
-A two-way switch above the buttons chooses what the phone is; it is also a setting (`inputMode`),
+A two-way switch above **Move the area** chooses what the phone is; it is also a setting (`inputMode`),
 the same on both sides, and kept.
 
 - **Mouse:** everything above.
@@ -137,7 +143,7 @@ the same on both sides, and kept.
 
 In touch mode:
 
-- The two buttons become one, **Move the area**. While it is held, rotation and a finger on the
+- While **Move the area** is held, rotation and a finger on the
   view move the area, the picture going with the finger, and nothing reaches the computer.
   Otherwise the area stands still: a touch must land where it was aimed.
 - While a pen is near, fingers do not count: they are the hand that holds it.
@@ -186,7 +192,7 @@ Planned modules:
 | Module | Role and invariants |
 |---|---|
 | `AimFilter` | Rotation speed to smoothed travel: bias removal, dead zone, One Euro filter. Pure; takes sample times |
-| `Gestures` | Touches to thumb travel, zoom and buttons (section 4). Pure state machine |
+| `Gestures` | Touches to finger travel, zoom and buttons (section 4). Pure state machine |
 | `PointerModel` | Travel to cursor and area. The cursor is always inside the area, the area inside the display. Pure |
 | `Control` | Main process: applies the allowed phone's messages to `PointerModel`, moves the cursor, releases buttons on silence, yields to the real mouse. Knows nothing of Electron |
 | `Pairing` | Main process: which phone is waiting, allowed or refused (section 6.1). Pure state machine |
@@ -281,7 +287,7 @@ Messages, all validated by the server:
 
 | Channel | Message | Contents |
 |---|---|---|
-| fast | motion | Sequence number; **total** aim and thumb travel since joining; whether the thumb is down |
+| fast | motion | Sequence number; **total** aim and finger travel since joining; where the finger is, with direct touch; whether **Move the area** is held |
 | reliable | button | Which, down or up, and the totals at that moment |
 | fast; reliable for presses and lifts | touch | Sequence number; all fingers; the pen's path since the message before |
 | reliable | zoom | The level |
@@ -291,14 +297,18 @@ Messages, all validated by the server:
 | fast, to phone | state | Cursor and area, zoom |
 
 Totals instead of differences make a lost motion packet harmless. A button message applies its
-totals first, so a line starts and ends where the thumb was.
+totals first, so a line starts and ends where the finger was. The first motion after it goes over the
+reliable channel too, so it cannot overtake the press.
 
 ## 7. Design decisions
 
-- **Landscape only.** The second thumb gives hover, click and zoom without modes
-  or gestures; portrait has room for one thumb, or a view too small to draw in, and would need a
-  second set of controls. Monitors are landscape too. The area's shape comes from the `view`
-  message and is never assumed to be landscape, so portrait can be added later.
+- **No buttons for left and right click.** The first version had them under the left thumb, and
+  rotation moved cursor and area together. The user found clicking with one hand and moving with the
+  other unintuitive.
+- **Landscape only.** The second thumb moves the area and zooms without modes; portrait has room for
+  one thumb, or a view too small to draw in, and would need a second set of controls. Monitors are
+  landscape too. The area's shape comes from the `view` message and is never assumed to be
+  landscape, so portrait can be added later.
 - **The QR code comes first; the only question is on the computer.** Rejected: a PIN typed on the
   phone (typing), no question at all (anyone who sees the code, also in a shared screen, could
   take the mouse).
@@ -309,8 +319,8 @@ totals first, so a line starts and ends where the thumb was.
 - **Two ways to connect.** Offline use must work, which GitHub Pages and trackers cannot give.
   Rejected: offline only (every new phone meets a certificate warning), a real certificate for a
   local address (its private key would ship in the app, or renewing it needs internet).
-- **Zoom at the outer edge, buttons beside it.** The user finds it more natural than one column
-  with zoom between the buttons; the slider also gets the full height, so it is finer.
+- **Zoom at the outer edge, the button beside it.** The user finds it more natural than one
+  column for both; the slider also gets the full height, so it is finer.
 - **Zoom by slider.** Rejected: pinch (needs both thumbs on the view, so no aiming or drawing
   position), plus and minus buttons (slow, coarse), tilting or moving the phone closer (fights
   with aiming), automatic zoom by aim speed (the view changes size when not asked to).
@@ -350,7 +360,8 @@ totals first, so a line starts and ends where the thumb was.
 
 `spikes/feel`, tried by the user on Windows with an Android phone: aiming, latency, clicking and zoom
 work as expected with the default values, connected offline with the self-signed certificate. The
-user asked for the outline (4.3) and aim while touching (4.2). Still to be checked: iPhone, macOS,
+user asked for the outline (4.3) and aim while touching (4.2). That was with the first controls
+(section 7); the present ones are still to be tried. Still to be checked: iPhone, macOS,
 and a network without internet.
 
 ## 11. Open questions

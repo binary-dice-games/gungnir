@@ -13,7 +13,7 @@ export interface Size {
 
 export type Area = Point & Size;
 
-/** The cursor stays this far from the area's edges, in parts of the area, where the display allows. */
+/** The real mouse stays this far from the area's edges, in parts of the area, where the display allows. */
 const MARGIN = 0.04;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
@@ -56,44 +56,47 @@ export class PointerModel {
     this.resize(at);
   }
 
-  /** Moves the cursor and the area with it; on the way the cursor drifts to the area's centre. */
+  /** Moves the cursor inside the area, which stands still: the cursor stops at its edges. */
   aim(dx: number, dy: number): void {
-    const at = this.place();
-    const keep = Math.exp(-Math.hypot(dx, dy) / (this.area.width / 2));
-    this.moveCursor(dx, dy);
-    this.put({ x: 0.5 + (at.x - 0.5) * keep, y: 0.5 + (at.y - 0.5) * keep });
+    const { area, cursor } = this;
+    cursor.x = clamp(cursor.x + dx, area.x, area.x + area.width - 1);
+    cursor.y = clamp(cursor.y + dy, area.y, area.y + area.height - 1);
   }
 
-  /** Moves the cursor by parts of the area, which scrolls only to keep the cursor inside. */
+  /** As `aim`, by parts of the area. */
   fine(fx: number, fy: number): void {
-    this.moveCursor(fx * this.area.width, fy * this.area.height);
-    this.contain();
+    this.aim(fx * this.area.width, fy * this.area.height);
   }
 
   /** Puts the cursor at a place of the area, 0 to 1. */
   touch(at: Point): void {
     const { area, cursor } = this;
-    this.moveCursor(area.x + at.x * area.width - cursor.x, area.y + at.y * area.height - cursor.y);
+    this.aim(area.x + at.x * area.width - cursor.x, area.y + at.y * area.height - cursor.y);
   }
 
   /** Takes the cursor's position from the real mouse; the area follows if it has to. */
   setCursor(p: Point): void {
-    this.moveCursor(p.x - this.cursor.x, p.y - this.cursor.y);
-    this.contain();
+    this.cursor.x = clamp(p.x, 0, this.display.width - 1);
+    this.cursor.y = clamp(p.y, 0, this.display.height - 1);
+    const at = this.place();
+    this.put({ x: clamp(at.x, MARGIN, 1 - MARGIN), y: clamp(at.y, MARGIN, 1 - MARGIN) });
   }
 
-  /** Moves the area alone; the cursor stays at its centre. For the touch and pen mode. */
+  /** Moves the area up to the display's edges; the cursor keeps its place in it. */
   pan(dx: number, dy: number): void {
     const { area, cursor, display } = this;
-    area.x = clamp(area.x + dx, 0, display.width - area.width);
-    area.y = clamp(area.y + dy, 0, display.height - area.height);
-    cursor.x = area.x + area.width / 2;
-    cursor.y = area.y + area.height / 2;
+    const { x, y } = area;
+    area.x = clamp(x + dx, 0, display.width - area.width);
+    area.y = clamp(y + dy, 0, display.height - area.height);
+    cursor.x += area.x - x;
+    cursor.y += area.y - y;
   }
 
-  private moveCursor(dx: number, dy: number): void {
-    this.cursor.x = clamp(this.cursor.x + dx, 0, this.display.width - 1);
-    this.cursor.y = clamp(this.cursor.y + dy, 0, this.display.height - 1);
+  /** Puts the cursor at the centre of the area. */
+  centre(): void {
+    const { area, cursor } = this;
+    cursor.x = area.x + area.width / 2;
+    cursor.y = area.y + area.height / 2;
   }
 
   private resize(at: Point): void {
@@ -108,10 +111,5 @@ export class PointerModel {
     const { area, cursor, display } = this;
     area.x = clamp(cursor.x - at.x * area.width, 0, display.width - area.width);
     area.y = clamp(cursor.y - at.y * area.height, 0, display.height - area.height);
-  }
-
-  private contain(): void {
-    const at = this.place();
-    this.put({ x: clamp(at.x, MARGIN, 1 - MARGIN), y: clamp(at.y, MARGIN, 1 - MARGIN) });
   }
 }

@@ -37,7 +37,7 @@ describe('PointerModel', () => {
       const m = new PointerModel(display);
       for (let i = 0; i < 4000; i++) {
         const [a, b] = [random() * 2 - 1, random() * 2 - 1];
-        switch (Math.floor(random() * 6)) {
+        switch (Math.floor(random() * 7)) {
           case 0:
             m.aim(a * 900, b * 900);
             break;
@@ -52,6 +52,9 @@ describe('PointerModel', () => {
             break;
           case 4:
             m.setCursor({ x: a * 5000, y: b * 5000 });
+            break;
+          case 5:
+            m.pan(a * 900, b * 900);
             break;
           default:
             m.setAspect(0.4 + random() * 2);
@@ -71,15 +74,26 @@ describe('PointerModel', () => {
     expect(m.area).toEqual(area);
   });
 
-  it('scrolls the area when a line reaches its edge', () => {
+  it('stops the cursor at the edge of the area, which stands still', () => {
     const m = new PointerModel(DISPLAY);
     m.setZoom(4);
-    const x = m.area.x;
-    for (let i = 0; i < 100; i++) {
-      m.fine(0.01, 0);
-    }
-    expect(m.area.x).toBeGreaterThan(x);
-    expect(m.place().x).toBeCloseTo(0.96, 6);
+    const area = { ...m.area };
+    m.fine(3, 0);
+    expect(m.cursor.x).toBe(area.x + area.width - 1);
+    m.aim(0, -900);
+    expect(m.cursor.y).toBe(area.y);
+    expect(m.area).toEqual(area);
+  });
+
+  it('takes the cursor along with the area, up to the edge of the display', () => {
+    const m = new PointerModel(DISPLAY);
+    m.setZoom(4);
+    m.fine(0.3, -0.2);
+    const at = m.place();
+    m.pan(100, 5000);
+    expect(m.area).toMatchObject({ x: 820, y: 810 });
+    expect(m.place().x).toBeCloseTo(at.x, 9);
+    expect(m.place().y).toBeCloseTo(at.y, 9);
   });
 
   it('keeps the cursor at its place in the view while zooming', () => {
@@ -94,16 +108,7 @@ describe('PointerModel', () => {
     expect(m.cursor).toEqual(cursor);
   });
 
-  it('does not jump when aiming starts off centre', () => {
-    const m = new PointerModel(DISPLAY);
-    m.setZoom(4);
-    m.fine(0.4, 0.4);
-    const before = { ...m.area };
-    m.aim(1, 0);
-    expect(Math.hypot(m.area.x - before.x, m.area.y - before.y)).toBeLessThan(3);
-  });
-
-  it('reaches every corner by aiming', () => {
+  it('reaches every corner with the area and the cursor in it', () => {
     const m = new PointerModel(DISPLAY);
     m.setZoom(8);
     for (const [dx, dy] of [
@@ -112,9 +117,8 @@ describe('PointerModel', () => {
       [1, 1],
       [-1, 1],
     ] as const) {
-      for (let i = 0; i < 300; i++) {
-        m.aim(dx * 10, dy * 10);
-      }
+      m.pan(dx * 3000, dy * 3000);
+      m.aim(dx * 3000, dy * 3000);
       expect(m.cursor).toEqual({ x: dx < 0 ? 0 : 1919, y: dy < 0 ? 0 : 1079 });
     }
   });

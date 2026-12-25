@@ -8,14 +8,13 @@ phone connects to it from the browser, with nothing to install.
 > Linux; macOS and iPhones are untested. The way over the internet starts working once the phone
 > page is published ([docs/publishing.md](docs/publishing.md)).
 
-- **Wrist and arm for the overall position:** the phone's gyroscope moves the
-  cursor, like the air mouse of an LG TV remote. With it moves the *area*, a
+- **Turn the phone to point:** the gyroscope moves the cursor inside the *area*, a
   rectangle of the computer's screen that is streamed to the phone. The movement
   is smoothed so hand tremor does not shake it.
-- **Right thumb for the precise movements:** touching the video holds the area
-  still and moves the cursor inside it. A setting keeps the gyroscope aiming meanwhile.
-- **Left thumb for the buttons and the zoom:** left and right click, and a slider
-  that trades a larger area for more precision.
+- **Right thumb to click and draw:** tap the video to click, twice for a double click, with a
+  second finger for a right click; slide to drag or draw.
+- **Left thumb for the area and the zoom:** hold a button to move the area by turning the phone,
+  also in the middle of a drag, and a slider that trades a larger area for more precision.
 - **Or touch and pen:** a switch makes the fingers and the pen on the phone or tablet those
   of the computer, with pressure and tilt, also when the computer has neither.
 - **Nothing to type:** the server shows a QR code; scan it with the phone's camera

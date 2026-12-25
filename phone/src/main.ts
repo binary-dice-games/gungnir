@@ -3,13 +3,13 @@
  * @file The phone page (spec/01_core_features/DESIGN.md section 4): sensors and touches to the
  * computer, video of the area back.
  */
-import { AimFilter, Contacts, Gestures, toScreenAxes } from '@gungnir/motion';
+import { AimFilter, Contacts, Gestures, HOLD, toScreenAxes } from '@gungnir/motion';
 import type { PointerSample, Size } from '@gungnir/motion';
 import { DEFAULT_SETTINGS, PHONE_SETTINGS, tokenOf } from '@gungnir/protocol';
 import type { Output, Settings, Totals } from '@gungnir/protocol';
 import { Connection } from './connection';
 import type { Status } from './connection';
-import { followTouch } from './touch';
+import { followTouch, followTouches } from './touch';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -51,6 +51,8 @@ let rtt = 0;
 const aim = new AimFilter();
 let sequence = 0;
 let lastSent = 0;
+/** The next movement follows a press, which it must not overtake on the fast channel. */
+let afterButton = false;
 
 const totals = (): Totals => ({
   s: ++sequence,
@@ -59,11 +61,13 @@ const totals = (): Totals => ({
   tx: gestures.travel.x,
   ty: gestures.travel.y,
   ...(gestures.touchAt ? { px: gestures.touchAt.x, py: gestures.touchAt.y } : {}),
+  ...(gestures.moving ? { mv: true } : {}),
 });
 
 const sendMotion = (): void => {
   lastSent = performance.now();
-  connection?.send({ k: 'motion', ...totals() }, true);
+  connection?.send({ k: 'motion', ...totals() }, !afterButton);
+  afterButton = false;
 };
 
 const gestures: Gestures = new Gestures(
@@ -71,9 +75,9 @@ const gestures: Gestures = new Gestures(
   {
     motion: sendMotion,
     button(index, down) {
-      $(index === 0 ? 'left' : 'right').classList.toggle('held', down);
       $('marker').classList.toggle('held', gestures.held.includes(true));
       connection?.send({ k: 'button', b: index, d: down, ...totals() });
+      afterButton = true;
     },
     zoom(level) {
       showZoom();
@@ -116,24 +120,21 @@ const inView = (t: Touch): { x: number; y: number } => {
   const r = $('view').getBoundingClientRect();
   return { x: t.clientX - r.left, y: t.clientY - r.top };
 };
-followTouch($('view'), {
-  start: (t) => gestures.thumbDown(inView(t), viewSize()),
-  move: (t) => gestures.thumbMove(inView(t), viewSize()),
-  end: () => gestures.thumbUp(),
+followTouches($('view'), {
+  start(t, time) {
+    gestures.fingerDown(t.identifier, inView(t), viewSize(), time);
+    // A little later than needed, because timers may be early.
+    setTimeout(() => gestures.rest(now()), HOLD * 1000 + 5);
+  },
+  move: (t, time) => gestures.fingerMove(t.identifier, inView(t), viewSize(), time),
+  end: (t, time, cancelled) => gestures.fingerUp(t.identifier, time, cancelled),
 });
-for (const [id, index] of [
-  ['left', 0],
-  ['right', 1],
-] as const) {
-  followTouch($(id), {
-    start: (_t, time) => gestures.button(index, true, time),
-    end: (time) => gestures.button(index, false, time),
-  });
-}
 followTouch($('move'), {
   start() {
-    contacts.clear();
-    sendContacts(true);
+    if (touchMode()) {
+      contacts.clear();
+      sendContacts(true);
+    }
     gestures.move(true);
     $('move').classList.add('held');
   },
@@ -196,7 +197,7 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 followTouch($('zoom'), {
   start: (t, time) => gestures.zoomDown(t.clientY, time),
   move: (t) => gestures.zoomMove(t.clientY, $('zoom').clientHeight),
-  end: (time) => gestures.zoomUp(time),
+  end: (_t, time) => gestures.zoomUp(time),
 });
 
 // Safari gives gravity with the opposite sign.
@@ -230,7 +231,7 @@ function onMotion(e: DeviceMotionEvent): void {
       ),
       t,
       dt,
-      active: inUse() && gestures.aiming(),
+      active: inUse() && gestures.aiming(t),
     },
     settings,
   );
@@ -253,7 +254,7 @@ setInterval(() => {
 /** Lets go of everything when the board goes out of use. */
 function released(): void {
   if (!inUse()) {
-    gestures.release(now());
+    gestures.release();
     contacts.clear();
     if (touchMode()) {
       sendContacts(true);
@@ -277,7 +278,7 @@ new ResizeObserver(sendView).observe($('view'));
 function onMessage(m: Output): void {
   switch (m.k) {
     case 'allow':
-      gestures.release(now());
+      gestures.release();
       gestures.zoom = m.zoom;
       showZoom();
       connection?.send({ k: 'start', ...totals() });
@@ -285,7 +286,7 @@ function onMessage(m: Output): void {
       break;
     case 'cfg':
       if (m.cfg.inputMode !== settings.inputMode) {
-        gestures.release(now());
+        gestures.release();
         contacts.clear();
       }
       if (m.limits !== limits) {
@@ -346,8 +347,6 @@ function showZoom(): void {
 function showSettings(): void {
   $('board').classList.toggle('mirror', settings.mirror);
   const touch = touchMode();
-  $('left').hidden = $('right').hidden = touch;
-  $('move').hidden = !touch;
   $('mode').setAttribute('aria-checked', String(touch));
   $('mode-mouse').classList.toggle('on', !touch);
   $('mode-touch').classList.toggle('on', touch);

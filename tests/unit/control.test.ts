@@ -63,6 +63,27 @@ describe('Control', () => {
     expect(driver.at.x).toBe(1860);
   });
 
+  it('moves the area only while told to, with the cursor at its place in it', () => {
+    control.message({ k: 'zoom', z: 4 });
+    const before = control.area;
+    motion({ ax: 105, tx: 7 });
+    expect(driver.at.x).toBe(1900);
+    motion({ ax: 200, tx: 7 });
+    expect(driver.at.x).toBe(1000 + before.x + before.width - 1);
+    expect(control.area).toEqual(before);
+    motion({ ax: 190, tx: 7, mv: true });
+    expect(control.area.x).toBe(before.x - 200);
+    expect(driver.at.x).toBe(1000 + before.x - 200 + before.width - 1);
+  });
+
+  it('drags across the display while the area moves under the finger', () => {
+    control.message({ k: 'zoom', z: 4 });
+    press(true, { ax: 100, tx: 7 });
+    motion({ ax: 110, tx: 7.1, mv: true });
+    expect(driver.at.x).toBe(1800 + 200 + 40);
+    expect(driver.held[0]).toBe(true);
+  });
+
   it('ignores movement before the start and messages that arrive late', () => {
     motion({ ax: 101, tx: 7 });
     control.message({ k: 'motion', ...totals({ ax: 100, tx: 7 }), s: 1 });

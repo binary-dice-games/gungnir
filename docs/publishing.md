@@ -2,14 +2,14 @@
 
 ## The public page
 
-With internet, the QR code opens `https://binary-dice-games.github.io/gungnir/v1/`
+With internet, the QR code opens `https://binary-dice-games.github.io/gungnir/v2/`
 (`packages/protocol/src/online.json`). `.github/workflows/pages.yml` publishes it from `main`.
 
 Once, in the repository's settings on GitHub: **Pages**, **Build and deployment**, **Source: GitHub
 Actions**. Then push to `main`, or run the `pages` workflow by hand. Until the page exists, the app
 uses the way without internet by itself.
 
-`v1` is the version of the protocol. Before raising it, build the site of the old version and copy
+`v2` is the version of the protocol. Before raising it, build the site of the old version and copy
 its `v<N>/` folder to `site-archive/v<N>/`, so that installed apps keep a page that understands them.
 
 ## Installers
